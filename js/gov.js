@@ -52,6 +52,12 @@
     el.querySelector("button").addEventListener("click", function () { el.remove(); $("track").scrollIntoView({ block: "start", behavior: "smooth" }); });
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.remove(); }, 7000);
   }
+  /* 模擬退回用的理由（示意）：[理由, 建議改派] */
+  var SENDBACK = {
+    "台電": ["現場擋視線的是號誌控制箱，不是台電的變電箱", "交通局"],
+    "警察局": ["這裡沒有劃禁停標線，無法取締，要先劃線", "交通局"],
+    "管線單位": ["坑洞是路面老化，不是管線挖掘造成的", "工務局養工處"]
+  };
   var DEFER = ["本月人力已滿", "已有工程計畫，會一併處理", "需要更多回報確認", "需要其他機關先處理"];
   function units() {
     var u = {};
@@ -124,15 +130,16 @@
   /* Dispatch: the window confirms the AI's suggestion; the lead unit can send it back with a reason. */
   function dispatchHTML(L) {
     var lead = leadOf(L), out = '<div class="dispatch">';
-    if (L.returned) {
-      out += '<p class="returned"><b>' + U.esc(L.returned.from) + " 退回</b>（" + L.returned.date + "）：" + U.esc(L.returned.reason) +
-        (L.returned.suggest ? "；建議改派：" + U.esc(L.returned.suggest) : "") + "</p>" +
-        (L.returned.suggest ? '<button class="btn small" data-act="reassign" data-id="' + L.id + '">改派給 ' + U.esc(L.returned.suggest) + "</button>" : "");
+    if (L.returned) {  // 被退回：只能改派給別的單位，不會再送回原單位
+      var to = L.returned.suggest, others = units().filter(function (u) { return u !== L.returned.from; });
+      return out + '<p class="returned"><b>' + U.esc(L.returned.from) + " 從 1999 退回</b>（" + L.returned.date + "，示意）：" + U.esc(L.returned.reason) + "；建議改派：" + U.esc(to) + "</p>" +
+        '<label class="note" for="re-' + L.id + '">改派給 </label><select id="re-' + L.id + '">' + others.map(function (u) { return "<option" + (u === to ? " selected" : "") + ">" + U.esc(u) + "</option>"; }).join("") + "</select> " +
+        '<button class="btn small primary" data-act="reassign" data-id="' + L.id + '">確認改派</button></div>';
     }
     if (L.dispatched) {
       out += '<p class="sent">✓ 已派案給 <b>' + U.esc(L.dispatched.lead) + "</b>（" + L.dispatched.date + "）・1999 案號 <b class=\"mono\">" + U.esc(L.case_no) + "</b></p>" +
         '<details class="o311"><summary>看送進 1999 的資料（Open311 格式，示意）</summary><pre class="json">' + U.esc(JSON.stringify(L.case_req, null, 2)) + "</pre></details>" +
-        '<button class="btn small ghost" data-act="return" data-id="' + L.id + '">示範：以 ' + U.esc(L.dispatched.lead) + " 身分退回改派</button>";
+        '<button class="btn small ghost" data-act="return" data-id="' + L.id + '">模擬：' + U.esc(L.dispatched.lead) + " 從 1999 退回</button>";
     } else {
       out += '<p class="pending">待派案窗口確認：主責 <b>' + U.esc(lead) + "</b></p>" +
         '<button class="btn small primary" data-act="dispatch" data-id="' + L.id + '">確認派案</button>';
@@ -362,30 +369,21 @@
       if (L.stage === "收集中") L.stage = "已收到";
       moved(L, "已派案給 " + L.dispatched.lead); focusCard(L.id); return;
     }
-    if (kind === "return") {
-      var lead = leadOf(L), others = units().filter(function (u) { return u !== lead; });
-      area.innerHTML = '<form class="gform" novalidate><p class="note">局處收到案件後，如果不屬於自己，可以退回派案窗口，但一定要寫理由，不能擱著。</p>' +
-        '<label for="r-why-' + L.id + '">退回理由（必填）</label><textarea id="r-why-' + L.id + '" rows="2" placeholder="例：該路口為省道，屬公路局養護"></textarea>' +
-        '<label for="r-to-' + L.id + '">建議改派給（選填）</label><select id="r-to-' + L.id + '"><option value="">不確定</option>' + others.map(function (u) { return "<option>" + U.esc(u) + "</option>"; }).join("") + "</select>" +
-        '<p class="gerr" hidden>請寫退回理由。</p><button class="btn small primary" type="submit">退回派案窗口</button></form>';
-      area.querySelector("form").addEventListener("submit", function (e) {
-        e.preventDefault();
-        var why = $("r-why-" + L.id).value.trim(), to = $("r-to-" + L.id).value;
-        if (!why) { area.querySelector(".gerr").hidden = false; return; }
-        var r = L.reports, cat = Object.keys(r.categories).sort(function (a, b) { return r.categories[b] - r.categories[a]; })[0];
-        var cz = r.causes[cat] || {}, cause = Object.keys(cz).sort(function (a, b) { return cz[b] - cz[a]; })[0] || cat;
-        L.returned = { from: lead, reason: why, suggest: to, date: today().date.replace(/-/g, "/") }; L.dispatched = null;
-        fixes.push({ cause: cause, from: lead, to: to, reason: why });
-        logAdjust(L, lead + " 退回：" + why + (to ? "；建議改派 " + to : ""));
-        moved(L, "已退回派案窗口"); focusCard(L.id);
-      });
-      return;
+    if (kind === "return") {  // 模擬：主責單位在原本的 1999 退回，理由和建議單位傳回這裡
+      var from = L.dispatched.lead, b = SENDBACK[from] || ["這段是省道，由公路局養護", "公路局（省道）"];
+      var r = L.reports, mine = [];
+      Object.keys(r.causes || {}).forEach(function (c) { Object.keys(r.causes[c]).forEach(function (k) { if (U.ownerOf(c, k) === from) mine.push([k, r.causes[c][k]]); }); });
+      mine.sort(function (x, y) { return y[1] - x[1]; });
+      L.returned = { from: from, reason: b[0], suggest: b[1], date: today().date.replace(/-/g, "/") }; L.dispatched = null;
+      fixes.push({ cause: mine.length ? mine[0][0] : "其他", from: from, to: b[1], reason: b[0] });
+      logAdjust(L, from + " 退回：" + b[0] + "；建議改派 " + b[1]);
+      moved(L, "被 " + from + " 從 1999 退回，等改派"); focusCard(L.id); return;
     }
     if (kind === "reassign") {
-      var to2 = L.returned.suggest; aiOwners(L);
-      if (L.owners.indexOf(to2) < 0) L.owners = [to2].concat(L.owners);
+      var pick = $("re-" + L.id), to2 = (pick && pick.value) || L.returned.suggest, back = L.returned.from; aiOwners(L);
+      L.owners = [to2].concat(L.owners.filter(function (o) { return o !== to2 && o !== back; }));  // 退回的單位不再掛在案件上
       L.lead = to2; L.dispatched = { lead: to2, date: today().date.replace(/-/g, "/") }; open1999(L);
-      logAdjust(L, "改派主責給「" + to2 + "」"); L.returned = null;
+      logAdjust(L, "主責由「" + back + "」改派給「" + to2 + "」"); L.returned = null;
       moved(L, "已改派給 " + to2); focusCard(L.id); return;
     }
     if (kind === "schedule-chips") return;

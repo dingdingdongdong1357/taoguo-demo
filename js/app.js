@@ -726,7 +726,7 @@
   function firstCase() { return $("case-" + practiceCase().id); }
   function clickCase(sel) { var b = inCase(sel)(); if (b) b.click(); }
   function needDispatched() { if (!practiceCase().dispatched) clickCase('[data-act="dispatch"]'); }
-  function needReturnForm() { if (practiceCase().returned) return; needDispatched(); if (!inCase(".case-area form")()) clickCase('[data-act="return"]'); }
+  function needReturned() { if (practiceCase().returned) return; needDispatched(); clickCase('[data-act="return"]'); }
   function needDoneForm() { if (!practiceCase().doneMonth && !inCase('[id^="c-text-"]')()) clickCase('[data-act="done"]'); }
   function needDone() { var L = practiceCase(); if (!L.doneMonth && window.GovView) window.GovView.complete(L, "改善路口視線", L.owners[0]); }
   function needCaseProfile() { needDone(); toCitizen(); var L = practiceCase(); if (S.sel !== L.id || !document.querySelector("#better")) select(L.id, true); }
@@ -764,10 +764,8 @@
       { t: "3. 確認權責單位", b: "AI 依對照表建議主責和協辦，可以換主責、加減單位。這次照 AI 建議就好。", el: inCase(".case-owners") },
       { t: "4. 確認派案", b: "<b>點「確認派案」</b>，系統會在 1999 開一張案件。", do: true, el: inCase('[data-act="dispatch"]') },
       { t: "已經進 1999 了", b: "這裡看得到 1999 案號，也可以展開看送進 1999 的資料（Open311 格式）。", el: inCase(".dispatch") },
-      { t: "5. 換你當局處：退回", b: "假設局處覺得這不是自己管的。<b>點「以…身分退回改派」</b>。", do: true, act: needDispatched, el: inCase('[data-act="return"]') },
-      { t: "寫退回理由", b: "退回<b>一定要寫理由</b>，不能放著不處理。隨便寫一句（例如「這段是省道」），選一個建議單位，再按「退回派案窗口」。",
-        act: needReturnForm, until: function () { return !!practiceCase().returned; }, el: inCase(".case-area") },
-      { t: "6. 回到派案窗口：改派", b: "退回理由會整理成對照表的修正建議。<b>點「改派給…」</b>（沒選建議單位就點「確認派案」）重新派案。", do: true, el: function () { return inCase('[data-act="reassign"]')() || inCase('[data-act="dispatch"]')(); } },
+      { t: "5. 模擬局處退回", b: "局處<b>不用登入這裡</b>，會在原本的 1999 流程退回。Demo 沒有真的接 1999，所以由你模擬：<b>點「模擬：…從 1999 退回」</b>。", do: true, act: needDispatched, el: inCase('[data-act="return"]') },
+      { t: "6. 派案窗口：改派", b: "退回理由和建議單位傳回來了。看過之後<b>點「確認改派」</b>，案件會換到新的單位，不會再送回原本那個。", do: true, act: needReturned, el: inCase('[data-act="reassign"]') },
       { t: "7. 更新處理進度", b: "<b>從選單換一個進度</b>（例如「現勘中」），市民那邊會同步看到。", act: function () { G.stage0 = practiceCase().stage; },
         until: function () { return practiceCase().stage !== G.stage0; }, el: function () { return inCase(".case-area form")() ? inCase(".case-area")() : inCase(".stg")(); } },
       { t: "8. 散布圖找落差", b: "事故和回報落差大的路口一眼看出來，點一個點就會打開那個案件。", el: q("#scatcard") },

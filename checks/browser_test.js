@@ -225,15 +225,11 @@
     document.getElementById("case-" + D.id).querySelector('[data-act="dispatch"]').click();
     check(D.dispatched && document.getElementById("case-" + D.id).querySelector(".dispatch .sent"), "派案窗口確認派案給主責單位");
     document.getElementById("case-" + D.id).querySelector('[data-act="return"]').click();
-    var fr = document.querySelector("#area-" + D.id + " form");
-    fr.dispatchEvent(new Event("submit", { cancelable: true }));
-    check(!fr.querySelector(".gerr").hidden && !D.returned, "退回改派沒寫理由會擋下");
-    document.getElementById("r-why-" + D.id).value = "該路口為省道，屬公路局養護";
-    document.getElementById("r-to-" + D.id).value = "公路局（省道）";
-    fr.dispatchEvent(new Event("submit", { cancelable: true }));
+    check(D.returned.reason && !document.getElementById("case-" + D.id).querySelector('[data-act="dispatch"]'), "退回附理由，且不能再派回原單位");
+    var back = D.returned.from, to = D.returned.suggest;
     check(D.returned && !D.dispatched && document.getElementById("pin").textContent.indexOf("權責對照表修正建議") >= 0, "退回後回到派案窗口，並產生權責對照表修正建議");
     document.getElementById("case-" + D.id).querySelector('[data-act="reassign"]').click();
-    check(D.lead === "公路局（省道）" && D.dispatched && D.dispatched.lead === "公路局（省道）" && !D.returned, "改派給建議單位並成為主責");
+    check(to !== back && D.lead === to && D.dispatched && D.dispatched.lead === to && D.owners.indexOf(back) < 0 && !D.returned, "改派給建議單位並成為主責");
     var sg = document.getElementById("case-" + D.id).querySelector(".stg");
     sg.value = "已排程"; sg.dispatchEvent(new Event("change"));
     var fs = document.querySelector("#area-" + D.id + " form");
