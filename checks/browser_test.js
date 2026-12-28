@@ -24,7 +24,7 @@
   check(document.querySelector("#rules") && document.querySelector("#rules").textContent.indexOf("按回報不給點") >= 0, "市民端一開始就說明點數和避免亂報的規則");
   check(!document.querySelector("[data-heat],[data-ref]"), "沒有熱點圖和設施疊圖");
   // 完工 3 個月後收起來；修過又壞要註明；期間可以切換
-  var olds = CV.state.pts.filter(CV.isOld), re = CV.state.pts.filter(function (x) { return x.sub && x.st === 1 && !x.maybe && CV.prevFix(x).length; })[0];
+  var olds = CV.state.pts.filter(CV.isOld), re = CV.state.pts.filter(function (x) { return x.sub && x.st < 4 && !x.maybe && CV.prevFix(x).length; })[0];
   check(olds.length > 100 && olds.every(function (x) { return x.st === 4; }), "完工超過 3 個月的收進過去紀錄，還沒完成的不會收");
   CV.open(re.id, false); check(document.querySelector("#c-again"), "修過又壞的地方會註明");
   CV.pickGroup(1); A.util.renderOverview();
@@ -32,6 +32,10 @@
   check(document.querySelector("#perf .stat b").textContent !== yr && !document.querySelector(".mchart"), "可以切換今年和全部");
   document.querySelector('[data-per="year"]').click();
   check(document.querySelectorAll(".mchart button").length === 9, "今年的每月圖");
+  // 兩端看到的進度要一樣；還沒派案的不會寫成處理中；日期不會超過資料截止日
+  var same = [0, 1, 2].every(function (g) { var ps = CV.state.pts.filter(function (p) { return CV.state.base.subs[p.sub][0] === g && (p.st === 2 || p.st === 3); }); return ps.every(function (p) { var L = CV.caseOf(p); return L.dispatched && ["doing", "sched"].indexOf(window.GovView.bucketOf(L)) >= 0; }); });
+  check(same, "市民看到「處理中、已排程」的，市府端都已派案，而且在同一格");
+  check(CV.state.pts.every(function (p) { return !p.L || !p.L.dispatched || p.L.dispatched.date <= CV.state.base.asof.replace(/-/g, "/"); }), "派案日期不會晚於資料截止日");
   // 可能是同一個：沒確認前不能結案，合併後人數相加
   var pm = CV.state.pts.filter(function (x) { return x.maybe && x.st < 4; })[0], base = CV.state.pts.filter(function (x) { return x.id === pm.maybe; })[0], nn = base.n + pm.n;
   CV.open(pm.id, false);
@@ -149,7 +153,7 @@
     clickOpt("關閉");
     check(document.getElementById("phone").hidden, "回報視窗可以關閉");
     A.select(L.id, false);
-    check(document.querySelector("#pin .summary").textContent.indexOf((before + 1) + " 位") >= 0, "AI 摘要人數同步更新");
+    check(document.querySelector("#pin .summary").textContent.indexOf((before + 1) + " 人回報") >= 0, "AI 摘要人數同步更新");
   } catch (e) { check(false, "回報流程：" + e.message); }
 
   // quick "我也遇過"
@@ -216,7 +220,7 @@
     check(document.body.classList.contains("gov") && document.querySelectorAll("#pin .case:not(.case-rise)").length === nCases, "市府端列出本月送審案件：" + nCases + " 件");
     var C1 = S.locs.filter(function (x) { return x.route === "district"; })[0];
     var card = document.getElementById("case-" + C1.id);
-    check(card.querySelector(".case-ai").textContent.indexOf(C1.reports.concern + " 位") >= 0 && card.querySelectorAll(".case-causes li").length > 0, "案件卡有 AI 摘要與具體原因");
+    check(card.querySelector(".case-ai").textContent.indexOf(C1.reports.concern + " 人回報") >= 0 && card.querySelectorAll(".case-causes li").length > 0, "案件卡有 AI 摘要與具體原因");
     check(!card.querySelector('[data-act="1999"]') && !card.querySelector('[data-act="update"]') && !card.querySelector('[data-act="minor"]'), "沒有獨立的 1999、市府更新、小修按鈕");
     card.querySelector('[data-act="dispatch"]').click();
     var pre = document.querySelector("#case-" + C1.id + " .o311 pre");

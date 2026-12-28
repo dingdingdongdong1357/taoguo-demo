@@ -238,12 +238,30 @@ for name, g in parks:
         add(6, p, village_at(p), name, crowd())
 # 一部分完工案件往前推到去年，並放幾個「修好又壞」的地方（示意）。用另一組亂數，前面的點不會變
 r2 = random.Random(20261229)
+# 道路與設施、環境是隨到隨派：多數很快修好，等派案的只有剛收到的（時限參考 js/kinds.js 的 h，單位小時）
+H = [None, 4, 24, 24, 4, 48, None, 4, 4, 3, None, None]
+r3 = random.Random(20261230)
+for p in pts:
+    if not p[0] or p[11]:
+        continue
+    h, u = H[p[0]], r3.random()
+    fast = h and h <= 48
+    if p[7] < 4 and u < 0.6:
+        p[7] = 4
+        p[8] = r3.randint(1, 6) if fast else r3.randint(5, 45)
+        p[6] = p[8] + r3.randint(0, 250)
+    elif p[7] < 4:
+        p[7] = 1 if u < 0.7 else 2 if u < 0.85 else 3
+        p[6] = ((0 if r3.random() < 0.85 else 1 + h // 24) if h else r3.randint(0, 6)) if p[7] == 1 else r3.randint(1, 14) if p[7] == 2 and fast else r3.randint(5, 60)
+    else:
+        t = r3.randint(1, 8) if fast else r3.randint(5, 45)
+        p[6], p[8] = max(t, p[6] - p[8] + t), t
 for p in pts:
     if p[7] == 4 and not p[11] and r2.random() < 0.3:
         p[6] += r2.randint(60, 330)
 fixed = [p for p in pts if p[7] == 4 and p[0] and not p[11] and 45 < p[6] - p[8] < 400]
 for p in r2.sample(fixed, 45):
-    pts.append([p[0], round(p[1] + 0.00003, 5), p[2], p[3], p[4], r2.randint(1, 9), r2.randint(3, min(p[6] - p[8] - 10, 60)), 1, 0, p[9], p[10], ""])
+    pts.append([p[0], round(p[1] + 0.00003, 5), p[2], p[3], p[4], r2.randint(1, 9), r2.randint(2, 14), 2, 0, p[9], p[10], ""])
 dump("points.json", pts)
 print("通報", len(pts), Counter(GROUPS[SUBS[p[0]][0]]["name"] for p in pts), Counter(STATUS[p[7]] for p in pts))
 
