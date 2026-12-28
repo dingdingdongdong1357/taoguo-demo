@@ -707,6 +707,7 @@ p.big b{font-size:26px}
 .demozone h2{margin:0;font-size:18px}
 .ptcard{display:block}
 .askq{border:0;margin:0 0 14px;padding:0}
+.otherbox{margin-top:8px}.otherbox[hidden]{display:none}.otherbox label{display:block;font-size:14px;margin-bottom:4px}.otherbox input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--ink);border-radius:6px;background:var(--surface);color:var(--ink)}
 .askq legend{padding:0;margin-bottom:6px;font-weight:700}
 .opt[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
 .v3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0}

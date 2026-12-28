@@ -1565,20 +1565,22 @@
         });
       } else R.stepCat();
     },
-    stepCat: function () { R.bot("遇到什麼狀況？"); R.opts(CATS, function (t) { R.ctx.cat = t; R.stepTime(); }); },
+    stepCat: function () { R.bot("遇到什麼狀況？"); R.opts(CATS.concat("其他"), function (t) { R.ctx.cat = t; R.stepTime(); }); },
     stepTime: function () { R.bot("大概什麼時候？"); R.opts(TIMES.map(function (t) { return t[0]; }), function (t) { R.ctx.time = t; R.stepFreq(); }); },
     stepFreq: function () { R.bot("多常遇到？"); R.opts(["每天", "常常", "遇過一次"], function (t) { R.ctx.freq = t; R.stepSev(); }); },
     stepSev: function () { R.bot("有多危險？"); R.opts(SEVERITY, function (t) { R.ctx.sev = t; R.stepText(); }); },
     stepText: function () {
-      R.bot("想多說一點嗎？<b>不要寫出個人姓名、店名或車牌</b>。正式版也可以錄音（可說台語）。");
+      var must = R.ctx.cat === "其他";
+      R.bot((must ? "你選了「其他」，請簡單寫一下是什麼狀況。<b>" : "想多說一點嗎？<b>") + "不要寫出個人姓名、店名或車牌</b>。正式版也可以錄音（可說台語）。");
       var w = document.createElement("div"); w.style.alignSelf = "stretch"; w.style.display = "flex"; w.style.flexDirection = "column"; w.style.gap = "6px";
-      w.innerHTML = '<label class="note" for="rtext">補充說明（選填，按 Enter 送出、Shift＋Enter 換行）</label><textarea id="rtext" maxlength="200" placeholder="例如：右轉時看不到斑馬線上的人"></textarea>';
+      w.innerHTML = '<label class="note" for="rtext">' + (must ? "是什麼狀況" : "補充說明") + '（' + (must ? "必填" : "選填") + '，按 Enter 送出、Shift＋Enter 換行）</label><textarea id="rtext" maxlength="200" placeholder="例如：右轉時看不到斑馬線上的人"></textarea>';
       var o = document.createElement("div"); o.className = "opts";
-      ["送出", "略過，直接送出"].forEach(function (t) {
+      (must ? ["送出"] : ["送出", "略過，直接送出"]).forEach(function (t) {
         var b = document.createElement("button"); b.className = "opt"; b.type = "button"; b.textContent = t;
         b.addEventListener("click", function () {
           var v = $("rtext").value.trim();
           if (/[A-Z]{2,3}-?\d{3,4}|\d{3,4}-?[A-Z]{2,3}/i.test(v)) { R.bot("看起來有車牌號碼，請刪掉後再送出。"); return; }
+          if (must && v.length < 2) { $("rtext").focus(); return; }
           w.remove(); o.remove();
           if (v) R.me(v);
           R.ctx.text = v; R.finish();

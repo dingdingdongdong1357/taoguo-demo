@@ -65,6 +65,18 @@
     { spot: ["靠路邊", "停車格", "空地"], danger: [], h: null, look: ["灰塵很厚，輪胎沒氣", "車上都是落葉，位置沒變過"] },
     { spot: ["騎樓", "人行道"], danger: [], h: null, look: ["機車停成兩排", "貨架擺到柱子外面", "圍籬占掉整個人行道"] }
   ];
+  /* 後來補的選項。示意資料的前幾名不變，只多幾個人選到；now 的只有回報時才出現。單位對照是示意。 */
+  var EXTRA = { 1: [["路面裂開", R, "刨除並重新鋪面"], ["路面鼓起來", R, "刨平並重新鋪面"]], 2: [["有汙水或油", E, "清除並查來源"]], 4: [["蓋子裂開", U, "更換蓋子"]],
+    5: [["太暗或燈太少", R, "評估加燈"]], 6: [["公廁壞掉", D, "修復公廁"], ["地磚翹起來", R, "重新鋪平地磚"]], 7: [["樹根頂起路面", R, "修整樹根並鋪平路面"], ["落葉很多", E, "清掃落葉"]],
+    8: [["狗大便", E, "清除並加強稽查"], ["油漬或汙水", E, "清洗路面並查來源"]], 9: [["冷氣或抽風機", E, "量測噪音並要求改善"], ["鄰居", P, "到場勸導"], ["廟會或鞭炮", E, "到場稽查並要求改善"]],
+    10: [["廢棄腳踏車", E, "公告後移走"]], 11: [["盆栽或雜物", E, "勸導並清走"], ["招牌", D, "要求移開招牌"]] };
+  MORE[2].danger.push("水溝蓋不見了"); MORE[2].now = [["水溝蓋不見了", R, "先圍起來，再補上水溝蓋"]];
+  MORE[3].danger.push("地下道積水"); MORE[3].now = [["地下道積水", R, "先封閉，再抽水"]];
+  MORE[5].danger.push("電線外露或燈桿歪"); MORE[5].now = [["電線外露或燈桿歪", R, "先斷電，再修復"]];
+  MORE[9].spot2 = ["住家"]; MORE[8].spot2 = ["人行道", "水溝邊"];
+  /* 都不符合：市民自己寫，市府看過再決定派給誰 */
+  var OTHER = "其他", WAIT = "待分派";
+  KINDS.forEach(function (k, i) { k.base = (k.see || []).slice(); k.extra = EXTRA[i] || []; if (k.see) k.see = k.see.concat(k.extra); });
   KINDS.forEach(function (k, i) { Object.keys(MORE[i]).forEach(function (x) { k[x] = MORE[i][x]; }); });
   /* 每一類市府怎麼分工：交通要挑、要會勘；其他兩類誰管很清楚，隨到隨派 */
   var FLOW = [
@@ -106,5 +118,5 @@
     w.map(function (x, j) { return [x / s * n - out[j], j]; }).sort(function (a, b) { return b[0] - a[0]; }).slice(0, left).forEach(function (x) { out[x[1]] += 1; });
     return out;
   }
-  window.Kinds = { list: KINDS, flow: FLOW, viz: viz, bars: bars, hours: hours, top: top };
+  window.Kinds = { OTHER: OTHER, WAIT: WAIT, list: KINDS, flow: FLOW, viz: viz, bars: bars, hours: hours, top: top };
 })();

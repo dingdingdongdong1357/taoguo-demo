@@ -35,7 +35,7 @@
       partners(); nearRoads();
       Object.keys(m.photo || {}).forEach(function (id) { var p = byPid(id); if (p) p.photo = m.photo[id]; });
       C.pts.forEach(function (p) { if (p.sub && !p.st) p.st = 1; if (m.me[p.id] && !p.own) p.n += 1; });  // 交通以外隨到隨派，沒有「收集中」
-      window.Kinds.list.forEach(function (k, i) { if (k.see) { var o = S.meta.cause_owner[C.base.subs[i][1]] = {}; k.see.concat(k.now || []).forEach(function (x) { o[x[0]] = x[1]; }); } });
+      window.Kinds.list.forEach(function (k, i) { if (k.see) { var o = S.meta.cause_owner[C.base.subs[i][1]] = {}; k.see.concat(k.now || []).forEach(function (x) { o[x[0]] = x[1]; }); o[window.Kinds.OTHER] = window.Kinds.WAIT; } });
       rankTraffic();
       C.pts.forEach(function (p) { if (p.sub && p.st === 1 && !p.own && p.age <= 14) caseOf(p); });  // 先算好，數字才不會中途變
       U.myHistory().forEach(function (h) { var p = byPid(h.loc); if (p) caseOf(p); });
@@ -146,7 +146,7 @@
       Object.keys(cats).forEach(function (c) { causes[c] = p.ans ? {} : split(cats[c], Object.keys(own(c)), seed); });
       var it = C.inters.map(function (x) { return { x: x, d: dist(x, p) }; }).filter(function (o) { return o.d <= 35; }).sort(function (x, y) { return x.d - y.d; })[0];
       if (it) { real.acc_recent = it.x.acc; real.a1_recent = it.x.a1; }
-    } else { cats[name] = n; causes[name] = {}; if (p.ans) causes[name][p.ans[0]] = n; else causes[name] = split(n, k.see.map(function (x) { return x[0]; }), seed); }
+    } else { cats[name] = n; causes[name] = {}; if (p.ans) causes[name][p.ans[0]] = n; else causes[name] = split(n, k.base.map(function (x) { return x[0]; }), seed); }
     var owners = [];
     Object.keys(causes).forEach(function (c) { Object.keys(causes[c]).forEach(function (z, i) { var o = own(c)[z]; if ((i === 0 || causes[c][z] >= 3) && owners.indexOf(o) < 0) owners.push(o); }); });
     if (!owners.length) owners.push("交通局");  // 市民只說了狀況，原因還不知道：交通局先看
@@ -154,7 +154,11 @@
     var lv = {}; if (p.ans) lv[p.ans[1]] = n; else lv = split(n, k.lv, seed >> 2);
     if (p.sub && !p.own && p.st < 4 && k.danger.length) {  // 示意資料：急的只會是剛反映的，不會放好幾個月
       if (p.st === 1 && p.age <= 14) { if (k.danger.indexOf(window.Kinds.top(causes[name])) >= 0 || k.danger.indexOf(window.Kinds.top(lv)) >= 0) p.age = seed % 5 ? 0 : 1; }
-      else { causes[name] = calm(causes[name], k.see.map(function (x) { return x[0]; }), k.danger); lv = calm(lv, k.lv, k.danger); }
+      else { causes[name] = calm(causes[name], k.base.map(function (x) { return x[0]; }), k.danger); lv = calm(lv, k.lv, k.danger); }
+    }
+    if (p.sub && !p.ans && n >= 10) {  // 示意：少數人選到後來補的選項；第一名和主責單位都不變
+      var cz = causes[name], v2 = Object.keys(cz).map(function (z) { return cz[z]; }).sort(function (a, b) { return b - a; }), xt = k.extra[seed % (k.extra.length || 1)], tk = window.Kinds.top(cz);
+      if (v2[0] - 3 > (v2[1] || 0)) { cz[tk] -= 1; cz[window.Kinds.OTHER] = 1; if (xt) { cz[tk] -= 2; cz = causes[name] = Object.keys(cz).reduce(function (o, z) { if (z === window.Kinds.OTHER) o[xt[0]] = 2; o[z] = cz[z]; return o; }, {}); } }
     }
     if (p.sub) {
       var z0 = window.Kinds.top(causes[name]), zi = k.see.map(function (x) { return x[0]; }).indexOf(z0);
@@ -164,7 +168,7 @@
     if (p.here == null) p.here = Math.round(n * (0.4 + seed % 5 * 0.1));
     var L = { id: p.id, pt: true, n99: p.n99 || 0, here: p.here, sub: p.sub, cat: sub(p)[0], name: p.place, district: dName(C.base.villages[p.v][1]), village: vName(p.v), lon: p.lon, lat: p.lat, age: p.age, real: real,
       reports: { concern: n, praise: 0, categories: cats, causes: causes, users: p.sub ? {} : split(n, ["機車", "行人", "汽車", "自行車"], seed), hours: hoursOf(k, lv, n), severity: p.sub ? {} : lv },
-      levels: lv, owners: owners, comments: [], repairs: [], stage: STAGE[p.st], improved: false,
+      levels: lv, others: p.other ? [p.other] : [], owners: owners, comments: [], repairs: [], stage: STAGE[p.st], improved: false,
       timeline: [{ type: "stage", n: 1, start: C.base.asof.slice(0, 7), end: null, months: Math.max(1, Math.round(p.age / 30)), current: true }], trend: { start: C.base.asof.slice(0, 7), counts: [], rising: false } };
     L.doneDays = p.st === 4 ? doneDays(p) : null;
     L.route = p.st === 4 ? "none" : p.sub ? "direct" : p.rank ? "district" : "none";
@@ -201,7 +205,7 @@
     ["categories", "causes", "users", "severity"].forEach(function (k) { addUp(A1.reports[k], B1.reports[k]); });
     if (A1.levels !== A1.reports.severity) addUp(A1.levels, B1.levels);
     A1.reports.concern += B1.reports.concern; A1.reports.hours = A1.reports.hours.map(function (x, i) { return x + B1.reports.hours[i]; });
-    A1.n99 += B1.n99; A1.here += B1.here; A1.danger = A1.danger || B1.danger; if (!a.photo) a.photo = b.photo;
+    A1.n99 += B1.n99; A1.here += B1.here; A1.danger = A1.danger || B1.danger; A1.others = A1.others.concat(B1.others); if (!a.photo) a.photo = b.photo;
     C.pts = C.pts.filter(function (p) { return p !== b; }); C.pts.forEach(function (p) { if (p.maybe === b.id) p.maybe = a.id; });
     C.alias[b.id] = a.id; S.byId[b.id] = A1;
     U.saveHistory(U.myHistory().map(function (h) { if (h.loc === b.id) h.loc = a.id; return h; }));
@@ -617,6 +621,7 @@
         (x.st < 4 && prevFix(x).length ? '<p class="minenote" id="c-again">🔁 又壞了：' + prevText(prevFix(x)) + "。</p>" : "") +
         (x.maybe && byPid(x.maybe) && x.st < 4 ? '<p class="minenote" id="c-maybe">市府正在確認：這個和 <button type="button" class="linkbtn" data-o="' + x.maybe + '">' + Math.max(1, Math.round(dist(x, byPid(x.maybe)))) + ' 公尺外的那個</button>是不是同一個。</p>' : "") +
         (x.st < 4 && linksOf(L).filter(function (p) { return p.maybe === x.id; }).length ? '<p class="note" id="c-also">另有 ' + linksOf(L).filter(function (p) { return p.maybe === x.id; }).reduce(function (t, p) { return t + p.n; }, 0) + " 人反映的，可能是同一個，市府正在確認。</p>" : "") +
+        (x.other || mineOther(x) ? '<p class="gnote">你選「其他」，寫的是（只給市府看）：' + esc(x.other || mineOther(x)) + "</p>" : "") +
         (x.text ? '<p class="gnote">你跟市府說的（不公開）：' + esc(x.text) + "</p>" : "") +
         '<div class="actions" id="c-act">' + (L.doneAt ? (checked ? "" : '<button type="button" class="btn primary" id="better">這裡變好了</button><button type="button" class="btn" id="c-still">還是有問題</button>')
           : x.st === 4 ? '<p class="note">' + (x.no ? "市府評估後不改善，理由在上面。" : "又壞了？再按一次「回報」，會註明這裡修過。") + "</p>" + (x.no ? "" : chkHTML(x))
@@ -647,8 +652,10 @@
   function remember(p, L, mode, a, t) {
     var h = U.myHistory(); h.push({ loc: p.id, mode: mode, cat: sub(p)[1], sev: a, praise: a, date: new Date().toISOString(), rank: mode === "praise" ? L.reports.praise : L.reports.concern, text: t }); U.saveHistory(h);
   }
-  function join(p, a, who, here) {
+  function mineOther(p) { return (mine().ot || {})[p.id] || ""; }
+  function join(p, a, who, here, other) {
     var L = caseOf(p), r = L.reports, c = p.sub ? sub(p)[1] : a[0], m = mine();
+    if (other) { L.others.push(other); (m.ot = m.ot || {})[p.id] = other; save(m); }
     r.concern += 1; r.categories[c] = (r.categories[c] || 0) + 1;
     if (p.sub) { r.causes[c] = r.causes[c] || {}; r.causes[c][a[0]] = (r.causes[c][a[0]] || 0) + 1; } else { r.severity[a[1]] = (r.severity[a[1]] || 0) + 1; if (who) r.users[who] = (r.users[who] || 0) + 1; }
     if (p.sub) { L.levels[a[1]] = (L.levels[a[1]] || 0) + 1; r.hours = hoursOf(window.Kinds.list[p.sub], L.levels, r.concern); }
@@ -677,13 +684,21 @@
     });
   }
   function askHTML(sb, fresh) {
-    var k = window.Kinds.list[sb], q = function (n, t, os) { return '<fieldset class="askq" data-q="' + n + '"><legend>' + t + '</legend><div class="opts">' + os.map(function (o) { return '<button type="button" class="opt" data-o="' + o + '" aria-pressed="false">' + o + "</button>"; }).join("") + "</div></fieldset>"; };
-    return (sb ? "" : q("w", "你當時是？", ["行人", "機車", "汽車", "自行車", "公車乘客"])) + q("0", k.q1, sb ? (k.now || []).concat(k.see).map(function (x) { return x[0]; }) : Object.keys(S.meta.cause_owner).slice(0, 9)) + q("1", k.q2, k.lv) + (fresh ? q("2", "在哪個位置？", k.spot) : "");
+    var K9 = window.Kinds.OTHER, k = window.Kinds.list[sb], q = function (n, t, os) { return '<fieldset class="askq" data-q="' + n + '"><legend>' + t + '</legend><div class="opts">' + os.map(function (o) { return '<button type="button" class="opt" data-o="' + o + '" aria-pressed="false">' + (n === "0" && o === K9 ? "其他，自己寫" : o) + "</button>"; }).join("") + "</div>" + (n === "0" ? '<div class="otherbox" hidden><label for="c-other">簡單寫一下是什麼（只給市府看，由市府決定派給誰）</label><input type="text" id="c-other" maxlength="40" autocomplete="off" placeholder="例：有電線垂下來"><p class="note" id="c-otherr" role="alert" hidden>看起來有車牌或電話號碼，請刪掉。</p></div>' : "") + "</fieldset>"; };
+    return (sb ? "" : q("w", "你當時是？", ["行人", "機車", "汽車", "自行車", "公車乘客"])) + q("0", k.q1, sb ? (k.now || []).concat(k.see).map(function (x) { return x[0]; }).concat(K9) : Object.keys(S.meta.cause_owner).slice(0, 9).concat(K9)) + q("1", k.q2, k.lv) + (fresh ? q("2", "在哪個位置？", k.spot.concat(k.spot2 || [])) : "");
   }
+  var PLATE = /[A-Z]{2,3}-?\d{3,4}|\d{3,4}-?[A-Z]{2,3}|09\d{2}-?\d{3}-?\d{3}/i;
   function bindAsk(root, done) {
-    var a = {}, need = root.querySelectorAll(".askq").length;
+    var a = {}, need = root.querySelectorAll(".askq").length, box = root.querySelector(".otherbox"), inp = $("c-other");
+    /* 選「其他」要寫幾個字才能送出 */
+    var tell = function () {
+      var on = a["0"] === window.Kinds.OTHER, t = on ? inp.value.trim() : "", bad = PLATE.test(t);
+      box.hidden = !on; $("c-otherr").hidden = !bad; a.other = t;
+      done(a, root.querySelectorAll('.askq .opt[aria-pressed="true"]').length === need && (!on || (t.length >= 2 && !bad)));
+    };
+    inp.addEventListener("input", tell);
     root.querySelectorAll(".askq").forEach(function (f) { f.querySelectorAll(".opt").forEach(function (b) { b.addEventListener("click", function () {
-      a[f.dataset.q] = b.dataset.o; f.querySelectorAll(".opt").forEach(function (x) { x.setAttribute("aria-pressed", x === b); }); done(a, Object.keys(a).length === need);
+      a[f.dataset.q] = b.dataset.o; f.querySelectorAll(".opt").forEach(function (x) { x.setAttribute("aria-pressed", x === b); }); tell(); if (b.dataset.o === window.Kinds.OTHER) inp.focus();
     }); }); });
   }
   function ask(p, gps) {
@@ -691,7 +706,7 @@
     panel('<button class="back" id="c-cancel">← 取消</button><p class="eyebrow">' + (L.doneAt ? "還是有問題" : "我也遇到") + '<span class="badge mock">示意，不會送出</span></p><h1 class="ptitle">' + esc(p.place) + "</h1><p>" + esc(sub(p)[1]) + '</p><div id="c-ask">' + askHTML(p.sub) + NOW + HERE + '<button type="button" class="btn primary" id="c-send" disabled>送出</button></div>', function () { open(p.id, false); });
     var a = {}, w = { gps: gps }; bindHere(p, w);
     bindAsk($("c-ask"), function (x, ok) { a = x; $("c-send").disabled = !ok; $("c-now").hidden = !isDanger(p.sub, [x["0"], x["1"]]); });
-    $("c-send").addEventListener("click", function () { join(p, [a["0"], a["1"]], a.w, w.here); C.thanks = p.id; C.who = a.w; open(p.id, false); });
+    $("c-send").addEventListener("click", function () { join(p, [a["0"], a["1"]], a.w, w.here, a.other); C.thanks = p.id; C.who = a.w; open(p.id, false); });
   }
 
   /* ---------------- 回報：先選問題，再放點，再問是不是同一處 ---------------- */
@@ -807,9 +822,9 @@
     $("c-prev").addEventListener("click", where);
     $("c-send").addEventListener("click", function () {
       var t = $("c-text").value.trim(), lk = $("c-lookt").value.trim();
-      if (/[A-Z]{2,3}-?\d{3,4}|\d{3,4}-?[A-Z]{2,3}|09\d{2}-?\d{3}-?\d{3}/i.test(t + " " + lk)) { $("c-err").hidden = false; return; }
+      if (PLATE.test(t + " " + lk)) { $("c-err").hidden = false; return; }
       var near = function (k) { var b = -1, bd = C.base.near_m; C.base.places.forEach(function (p, i) { if (p[1] !== k) return; var d = dist({ lon: p[2], lat: p[3] }, q); if (d <= bd) { bd = d; b = i; } }); return b; };
-      var m = mine(), p = { id: "M" + Date.now(), sub: C.rep.sub, lon: q.lon, lat: q.lat, v: q.v, place: q.name, n: 1, age: 0, st: C.rep.sub ? 1 : 0, took: 0, s: near("s"), h: near("h"), own: true, text: t, look: lk, spot: a["2"], photo: photo, here: rep.here ? 1 : 0, maybe: rep.maybe, ans: [a["0"], a["1"]] };
+      var m = mine(), p = { id: "M" + Date.now(), sub: C.rep.sub, lon: q.lon, lat: q.lat, v: q.v, place: q.name, n: 1, age: 0, st: C.rep.sub ? 1 : 0, took: 0, s: near("s"), h: near("h"), own: true, text: t, other: a.other || "", look: lk, spot: a["2"], photo: photo, here: rep.here ? 1 : 0, maybe: rep.maybe, ans: [a["0"], a["1"]] };
       m.add.push(p); save(m); p = JSON.parse(JSON.stringify(p)); C.pts.push(p);
       var L = caseOf(p); if (isDanger(p.sub, p.ans)) L.danger = 1; if (a.w) { L.reports.users = {}; L.reports.users[a.w] = 1; } remember(p, L, "concern", p.ans.join("・"));
       pickGroup(sub(p)[0]);

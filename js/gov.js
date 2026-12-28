@@ -74,6 +74,7 @@
   function units() {
     var u = {};
     Object.keys(S.meta.cause_owner).forEach(function (c) { Object.keys(S.meta.cause_owner[c]).forEach(function (k) { u[S.meta.cause_owner[c][k]] = 1; }); });
+    delete u[window.Kinds.WAIT];  // 「其他」還沒決定派給誰，不是一個單位
     u["公路局（省道）"] = 1;  // roads the city does not run: a common reason to send a case back
     return Object.keys(u);
   }
@@ -103,6 +104,8 @@
     }).join("");
   }
 
+  /* 市民選「其他」時自己寫的，只有市府看得到 */
+  function othersHTML(L) { return (L.others || []).length ? '<p class="gnote"><b>市民寫的「其他」：</b>' + L.others.map(function (t) { return "「" + U.esc(t) + "」"; }).join("") + "</p>" : ""; }
   /* 交通看事故；其他兩類看等了幾天 */
   function statsHTML(L) {
     var n = '<p class="case-stats"><span><b class="mono">' + L.reports.concern + '</b> 人回報<span class="badge mock">示意</span></span>';
@@ -144,7 +147,7 @@
       '<p class="case-reason">' + U.esc(L.route_reason) + "</p>" +
       statsHTML(L) + hereText(L) + limitHTML(L) + againHTML(L) + maybeHTML(L) +
       '<div class="case-ai"><p class="b-label">AI 摘要</p><p>' + U.esc(U.summaryOf(L)) + "</p></div>" +
-      '<ul class="case-causes">' + topCauses(L, 2) + "</ul>" +
+      '<ul class="case-causes">' + topCauses(L, 2) + "</ul>" + othersHTML(L) +
       ownersHTML(L, site) +
       dispatchHTML(L) +
       '<div class="case-plan"><span class="b-label">處理進度</span><select class="stg" data-id="' + L.id + '" aria-label="更新處理進度">' +
@@ -171,7 +174,7 @@
       }).join(" ") +
       (rest.length ? ' <select class="oadd" data-id="' + L.id + '" aria-label="加入權責單位"><option value="">＋ 加入單位</option>' + rest.map(function (u) { return "<option>" + U.esc(u) + "</option>"; }).join("") + "</select>" : "") +
       (site ? '<span class="flag">　牽涉多個單位，建議會勘</span>' : "") +
-      (changed ? '<small class="aiorig">AI 原建議：' + U.esc(ai.join("、")) + "</small>" : "") + "</div>";
+      (changed && ai[0] !== window.Kinds.WAIT ? '<small class="aiorig">AI 原建議：' + U.esc(ai.join("、")) + "</small>" : "") + "</div>";
   }
   /* Dispatch: the window confirms the AI's suggestion; the lead unit can send it back with a reason. */
   function dispatchHTML(L) {
@@ -191,6 +194,8 @@
       out += '<p class="sent">✓ 已派案給 <b>' + U.esc(un(L.dispatched.lead, L)) + "</b>（" + L.dispatched.date + "）・1999 案號 <b class=\"mono\">" + U.esc(L.case_no) + "</b></p>" +
         '<details class="o311"><summary>看送進 1999 的資料（Open311 格式，示意）</summary><pre class="json">' + U.esc(JSON.stringify(L.case_req, null, 2)) + "</pre></details>" +
         '<button class="btn small ghost" data-act="return" data-id="' + L.id + '">模擬：' + U.esc(L.dispatched.lead) + " 從 1999 退回</button>";
+    } else if (lead === window.Kinds.WAIT) {  // 市民選「其他」：看他寫的，由承辦選單位
+      out += '<p class="pending">市民選了「其他」，請看他寫的內容，決定派給誰。</p><label class="note" for="wt-' + L.id + '">主責（選一個） </label><select id="wt-' + L.id + '"><option value="">請選單位</option>' + units().map(function (u) { return "<option>" + U.esc(u) + "</option>"; }).join("") + '</select> <button class="btn small primary" data-act="assign" data-id="' + L.id + '">確認分派</button>';
     } else {
       out += '<p class="pending">待派案窗口確認：主責 <b>' + U.esc(un(lead, L)) + "</b></p>" +
         '<button class="btn small primary" data-act="dispatch" data-id="' + L.id + '">確認派案</button>';
@@ -426,7 +431,7 @@
     Object.keys(r.causes || {}).forEach(function (c) {
       Object.keys(r.causes[c]).forEach(function (k) {
         var o = U.ownerOf(c, k);
-        if (!unit || o === unit) out.push({ k: k, n: r.causes[c][k], o: o });
+        if (k !== window.Kinds.OTHER && (!unit || o === unit)) out.push({ k: k, n: r.causes[c][k], o: o });
       });
     });
     if (!out.length && unit && kindOf(L)) return fixChips(L, target);  // 改派過的單位不在對照表裡：列出全部建議
@@ -476,6 +481,11 @@
 
   function act(kind, L) {
     var area = $("area-" + L.id);
+    if (kind === "assign") {
+      var wt = $("wt-" + L.id); if (!wt.value) { wt.focus(); return; }
+      aiOwners(L); L.owners = [wt.value].concat(L.owners.filter(function (o) { return o !== window.Kinds.WAIT && o !== wt.value; })); L.lead = wt.value;
+      logAdjust(L, "市民選「其他」，承辦分派給 " + wt.value); kind = "dispatch";
+    }
     if (kind === "dispatch") {
       L.dispatched = { lead: leadOf(L), date: today().date.replace(/-/g, "/") }; L.returned = null; open1999(L);
       if (L.stage === "收集中") L.stage = "已收到";
@@ -629,7 +639,7 @@
       statsHTML(L) +
       (L.trend.rising && !L.improved ? '<p class="case-reason">每月回報 ' + U.trendNumbers(L).before + " → " + U.trendNumbers(L).recent + " 人</p>" : "") +
       '<div class="case-ai"><p class="b-label">AI 摘要</p><p>' + U.esc(U.summaryOf(L)) + "</p></div>" +
-      '<ul class="case-causes">' + topCauses(L, 2) + "</ul>" +
+      '<ul class="case-causes">' + topCauses(L, 2) + "</ul>" + othersHTML(L) +
       '<div class="case-actions">' + (L.improved ? "" : '<button class="btn small" id="qadd">' + (kindOf(L) ? "重新列入處理" : "主動列入本月案件") + '</button>') + '<button class="btn small ghost" id="qclose">關閉</button></div></article>';
     $("pin").insertAdjacentHTML("afterbegin", html);
     $("panel").scrollTop = 0;
