@@ -13,6 +13,8 @@
   function mine() { if (S.practice) return S.practice.city || (S.practice.city = { add: [], me: {} }); try { return JSON.parse(store().getItem(KEY)) || { add: [], me: {} }; } catch (e) { return { add: [], me: {} }; } }
   function save(m) { if (S.practice) { S.practice.city = m; return; } try { store().setItem(KEY, JSON.stringify(m)); } catch (e) {} }
   function sub(p) { return C.base.subs[p.sub]; }
+  /* 畫面上三類的順序，和簡報一樣：道路 → 環境 → 交通。編號不變（0 交通、1 道路、2 環境） */
+  function eachGroup(f) { return [1, 2, 0].map(function (i) { return f(C.base.groups[i], i); }); }
   function group(p) { return C.base.groups[sub(p)[0]]; }
   function dName(i) { return C.base.districts[i].name; }
   function vName(i) { var v = C.base.villages[i]; return dName(v[1]) + v[0]; }
@@ -397,7 +399,7 @@
       (C.scope.length ? '<div class="findrow"><button type="button" class="btn small" id="c-more"' + (C.adding ? " disabled" : "") + '>＋ 加另一個區或里</button><button type="button" class="btn small" id="c-all">回全桃園</button></div>' : "");
   }
   function groupsHTML(count) {
-    return '<div class="glist">' + C.base.groups.map(function (g, i) {
+    return '<div class="glist">' + eachGroup(function (g, i) {
       return '<button type="button" class="gbtn" data-g="' + i + '" aria-pressed="' + C.groups[i] + '" style="--gc:' + g.color + '"><span class="gicon">' + g.icon + "</span><b>" + g.name + "</b><small>" + g.hint + "</small><em>" + count(i) + "</em></button>";
     }).join("") + "</div>";
   }
@@ -407,7 +409,7 @@
     var seen = false; try { seen = window.localStorage.getItem(RKEY) === "1"; } catch (e) {}
     return '<details class="deep" id="rules"' + (seen ? "" : " open") + '><summary>這裡怎麼運作？</summary><ul class="plain">' +
       "<li><b>看到問題</b>：有人講過就按「我也遇到」，沒有再按「回報」。</li>" +
-      "<li><b>誰來處理</b>：交通安全由我們收集，每月挑出來請市府會勘；道路與設施、環境會轉給 1999（示意）。</li>" +
+      "<li><b>誰來處理</b>：道路與設施、環境會轉給 1999（示意）；交通安全由我們收集，每月挑出來請市府會勘。</li>" +
       '<li><b>馬上有危險</b>：人孔蓋不見、樹快倒，請直接打 <a href="tel:1999">1999</a>；有人受傷打 110／119。</li>' +
       "<li><b>修好之後</b>：大家回來檢查。完工 3 個月後收進「過去紀錄」。又壞了就再回報，會註明修過。</li>" +
       "<li><b>點數</b>：按回報不給點，有結果才給。別人也遇到 +1、市府確認 +2、真的改善 +5、回來檢查 +1。</li>" +
@@ -737,7 +739,7 @@
   function step() {
     var t0 = new Date().toDateString(), today = mine().add.filter(function (p) { return new Date(+p.id.slice(1)).toDateString() === t0; }).length;
     if (!S.practice && today >= MAX_NEW) { panel(head(1, "今天新增的點已滿") + '<p id="c-full">每人每天最多新增 ' + MAX_NEW + " 個點，避免有人亂放。</p><p>別人放的點還是可以按「我也遇到」。很急的事請打 <a href=\"tel:1999\"><b>1999</b></a>。</p>"); return; }
-    panel(head(1, "你遇到什麼問題？") + '<p class="note">有立即危險請打 <b>1999</b>；有人受傷請打 <b>110／119</b>。</p>' + C.base.groups.map(function (g, i) {
+    panel(head(1, "你遇到什麼問題？") + '<p class="note">有立即危險請打 <b>1999</b>；有人受傷請打 <b>110／119</b>。</p>' + eachGroup(function (g, i) {
       return '<div class="sec"><div class="sec-h"><h3>' + g.icon + " " + g.name + '</h3><span class="src">' + g.hint + '</span></div><div class="opts">' + C.base.subs.map(function (s, k) { return s[0] === i ? '<button type="button" class="opt" data-s="' + k + '">' + s[1] + "</button>" : ""; }).join("") + "</div></div>";
     }).join(""));
     $("pin").querySelectorAll("[data-s]").forEach(function (b) { b.addEventListener("click", function () { C.rep.sub = +b.dataset.s; where(); }); });
@@ -827,7 +829,7 @@
     var acc = C.inters.filter(function (x) { return dist(x, n.c) <= n.r; }).reduce(function (a, x) { return a + x.acc; }, 0);
     $("pin").innerHTML = '<button class="back" id="back">← 回到' + esc(scopeText()) + '</button><p class="eyebrow">我附近</p><h1 class="ptitle">' + (n.status === "locating" ? "定位中…" : esc(n.c.name) + "附近") + "</h1>" + (n.msg ? '<p class="minenote warn">' + esc(n.msg) + "</p>" : "") +
       '<div class="seg nearseg" role="group" aria-label="範圍">' + [500, 1000, 2000].map(function (r) { return '<button type="button" data-r="' + r + '" aria-pressed="' + (r === n.r) + '">' + (r >= 1000 ? r / 1000 + " 公里" : r + " 公尺") + "</button>"; }).join("") + "</div>" +
-      '<div class="stats">' + C.base.groups.map(function (g, i) { return C.groups[i] ? '<div class="stat"><b>' + ds.filter(function (x) { return sub(x.p)[0] === i; }).length + "</b><span>" + g.icon + " " + g.name + '<br><span class="badge mock">示意</span></span></div>' : ""; }).join("") + '<div class="stat"><b>' + fmt(acc) + '</b><span>近三年路口事故<br><span class="badge real">真實</span></span></div></div>' +
+      '<div class="stats">' + eachGroup(function (g, i) { return C.groups[i] ? '<div class="stat"><b>' + ds.filter(function (x) { return sub(x.p)[0] === i; }).length + "</b><span>" + g.icon + " " + g.name + '<br><span class="badge mock">示意</span></span></div>' : ""; }).join("") + '<div class="stat"><b>' + fmt(acc) + '</b><span>近三年路口事故<br><span class="badge real">真實</span></span></div></div>' +
       '<div class="sec"><div class="sec-h"><h3>離你最近、還沒完成</h3></div><ol class="board">' + (ds.slice(0, 15).map(function (x) { return rowHTML(x.p).replace('<span class="sub">', '<span class="sub">' + Math.round(x.d / 10) * 10 + " 公尺・"); }).join("") || '<li class="note">這個範圍內沒有還沒完成的通報。</li>') + '</ol></div><p class="note">定位不會記錄或上傳。</p>';
     $("back").addEventListener("click", function () { U.renderOverview(); fit(600); });
     $("pin").querySelectorAll("[data-r]").forEach(function (b) { b.addEventListener("click", function () { n.r = +b.dataset.r; U.renderNearby(); U.drawNearby(); }); });
@@ -862,7 +864,7 @@
     }).catch(function (e) { $("pin").innerHTML = '<p class="note">全桃園資料載入失敗：' + esc(e.message) + "。請重新整理再試一次。</p>"; });
   }
   function boot() { A = window.DemoApp; S = A.state; U = A.util; esc = U.esc; }
-  window.CityView = { start: start, report: report, state: C, open: open, render: render, draw: draw, samePlace: samePlace, setPin: setPin, fit: fit, lift: lift, linksOf: linksOf, merge: merge, roleOf: function (u) { return ROLE[u]; }, unitName: unitName, waitText: waitText, nearOthers: nearOthers, prevFix: prevFix, prevText: prevText, perfHTML: perfHTML, bindPerf: bindPerf, doneIds: doneIds, periodName: periodName, isOld: isOld, keep: KEEP, split: split2, urgent: urgent, whereOf: whereOf, chk: chk, clueText: clueText, dist: dist, maxNew: MAX_NEW, pool: pool, caseOf: caseOf, summary: summary, scopeHTML: scopeHTML, groupsHTML: groupsHTML, bindScope: bindScope,
+  window.CityView = { eachGroup: eachGroup, start: start, report: report, state: C, open: open, render: render, draw: draw, samePlace: samePlace, setPin: setPin, fit: fit, lift: lift, linksOf: linksOf, merge: merge, roleOf: function (u) { return ROLE[u]; }, unitName: unitName, waitText: waitText, nearOthers: nearOthers, prevFix: prevFix, prevText: prevText, perfHTML: perfHTML, bindPerf: bindPerf, doneIds: doneIds, periodName: periodName, isOld: isOld, keep: KEEP, split: split2, urgent: urgent, whereOf: whereOf, chk: chk, clueText: clueText, dist: dist, maxNew: MAX_NEW, pool: pool, caseOf: caseOf, summary: summary, scopeHTML: scopeHTML, groupsHTML: groupsHTML, bindScope: bindScope,
     pickGroup: pickGroup, single: single, traffic: traffic, demoArea: demoArea, scopeText: scopeText, renderNear: renderNear, snapshot: snapshot, restore: restore, endReport: endReport, locate: locate, inScope: inScope, tagsHTML: tagsHTML, byPid: byPid };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();

@@ -987,7 +987,7 @@
     var all = steps(), st = all[G.i], last = G.i === all.length - 1, act = st.do || st.until, body = typeof st.b === "function" ? st.b() : st.b;
     $("t-tip").innerHTML = '<div class="ghead"><span class="eyebrow">練習導覽・' + (G.set === "gov" ? "市府端" : "市民端") + "・" + (G.i + 1) + " / " + all.length + '</span><button class="x" id="g-x" type="button" aria-label="結束導覽">×</button></div>' +
       '<h2 id="guide-t">' + (act ? '<span class="t-do">換你</span>' : "") + st.t + '</h2><div class="gbody">' + body + "</div>" +
-      (st.pick ? '<p class="b-label">選一類來練習</p><div class="opts t-cats">' + window.CityView.state.base.groups.map(function (g, i) { return '<button type="button" class="opt" data-tc="' + i + '" aria-pressed="' + (G.cat === i) + '">' + g.icon + " " + g.name + "</button>"; }).join("") + "</div>" : "") +
+      (st.pick ? '<p class="b-label">選一類來練習</p><div class="opts t-cats">' + window.CityView.eachGroup(function (g, i) { return '<button type="button" class="opt" data-tc="' + i + '" aria-pressed="' + (G.cat === i) + '">' + g.icon + " " + g.name + "</button>"; }).join("") + "</div>" : "") +
       '<div class="gfoot"><button class="btn" id="g-prev" type="button"' + (G.i ? "" : " disabled") + '>上一步</button>' +
       '<span class="gdots">' + all.map(function (_, k) { return '<i class="gd' + (k === G.i ? " on" : k < G.i ? " done" : "") + '"></i>'; }).join("") + "</span>" +
       (act ? '<button class="btn ghost" id="g-next" type="button">跳過這步</button>' : '<button class="btn primary" id="g-next" type="button">' + (last ? "結束練習" : "下一步") + "</button>") + "</div>";
