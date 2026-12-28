@@ -14,6 +14,11 @@
 
   check(await until(function () { return document.body.dataset.mapReady === "1"; }, 40000), "地圖載入完成");
   var A = window.DemoApp, S = A.state, m = S.map;
+  var CV = window.CityView;
+  check(document.querySelectorAll("#viewseg button").length === 2, "只分市民端、市府端");
+  check(CV.scopeText() === "全桃園" && document.querySelectorAll(".gbtn").length === 4, "打開就是全桃園，有四類可以選");
+  // 示範區：只看交通，地圖移到中壢火車站周邊
+  CV.demoArea(); A.util.renderOverview(); A.util.fitAll(false); await sleep(800);
   check(Object.keys(S.markers).length === S.locs.length, "每個路口都有標記：" + S.locs.length);
 
   // markers sit where the map says they are
@@ -40,8 +45,8 @@
   tel.dispatchEvent(new PointerEvent("pointerdown", opts));
   tel.dispatchEvent(new PointerEvent("pointerup", opts));
   check(S.sel === T.id && document.querySelector(".ptitle").textContent === T.name, "點路口標記會打開小檔案");
-  A.select(T.id, false); document.getElementById("back").click();
-  check(S.sel === null, "「回到全部路口」可以返回");
+  S.sel || A.select(T.id, false); document.getElementById("back").click();
+  check(S.sel === null, "「回到首頁」可以返回");
   check(!document.getElementById("filters"), "地圖上沒有運具篩選（方案 B）");
   check(document.querySelectorAll(".mk.care-many, .mk.care-some, .mk.care-few, .mk.improved").length === S.locs.length, "標記用關心程度呈現（不是天氣）");
   check(document.querySelectorAll("#pin .brow").length > 0 && document.querySelectorAll("#pin .btabs button").length >= 2, "概覽有各區排行與行政區切換");
@@ -123,13 +128,15 @@
     A.select(L.id, false);
     var b2 = L.reports.concern;
     document.getElementById("metoo").click();
-    clickOpt("對，就是這個");
+    clickOpt("對，就是我");
+    clickOpt("補充新的狀況");  // 剛剛已經回報過：一人只算一次，只能補充
+    [].slice.call(document.querySelectorAll("#chat .opts")).pop().querySelector(".opt").click();
     clickOpt("下班尖峰");
     clickOpt("常常");
     clickOpt("感覺不安");
     clickOpt("送出");
     await sleep(200);
-    check(L.reports.concern === b2 + 1, "「我也遇過」快速流程 +1");
+    check(L.reports.concern === b2, "回報過的人再按「我也遇過」：只補充內容，人數不重複算");
     clickOpt("關閉");
   } catch (e) { check(false, "我也遇過流程：" + e.message); }
 
@@ -151,6 +158,7 @@
     S.me = { user: "行人", color: "#1D5C8A" };
     A.report.open({ mode: "concern" });
     check(document.getElementById("chat").textContent.indexOf("1999") >= 0, "回報開頭提醒緊急狀況打 1999");
+    clickOpt("對，就是我");
     var rs = document.getElementById("rsearch"), target = S.locs[2];
     rs.value = target.name.split("／")[1]; rs.dispatchEvent(new Event("input"));
     clickOpt(target.name);
@@ -173,6 +181,8 @@
   try {
     var G = window.GovView;
     G.setView("gov");
+    // 只看示範路口所在的行政區，和示範資料比對
+    CV.state.scope = Object.keys(S.meta.districts).map(function (d) { return { d: CV.state.base.districts.map(function (x) { return x.name; }).indexOf(d), v: -1 }; }); CV.render();
     var nCases = S.locs.filter(function (x) { return ["district", "fast"].indexOf(x.route) >= 0; }).length;
     check(document.body.classList.contains("gov") && document.querySelectorAll("#pin .case:not(.case-rise)").length === nCases, "市府端列出本月送審案件：" + nCases + " 件");
     var C1 = S.locs.filter(function (x) { return x.route === "district"; })[0];
@@ -243,8 +253,8 @@
     A.select(C4.id, false);
     check(!document.getElementById("better").disabled && document.querySelectorAll("#repairs .rp").length === C4.repairs.length, "小修完工後市民一樣可以說「這裡變好了」，維修紀錄看得到");
     S.board = D.district; A.util.renderOverview();
-    var row = Array.prototype.filter.call(document.querySelectorAll(".board .brow"), function (b) { return b.dataset.id === D.id; })[0];
-    var C3row = Array.prototype.filter.call(document.querySelectorAll(".board .brow"), function (b) { return b.dataset.id === C3.id; })[0];
+    var row = Array.prototype.filter.call(document.querySelectorAll(".btabs + .board .brow"), function (b) { return b.dataset.id === D.id; })[0];
+    var C3row = Array.prototype.filter.call(document.querySelectorAll(".btabs + .board .brow"), function (b) { return b.dataset.id === C3.id; })[0];
     check((!row || row.textContent.indexOf("已排程（12 月）") >= 0) && (!C3row || C3row.textContent.indexOf("已派案") >= 0 || C3row.textContent.indexOf("現勘中") >= 0), "各區排行的標籤顯示市府的處理進度");
     G.setView("gov");
     var C2 = S.locs.filter(function (x) { return x.route === "fast"; })[0];

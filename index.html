@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>桃過一劫</title>
-<meta name="description" content="市民回報差點出事的路口，和真實事故資料一起看，提早找出危險路口。中壢火車站周邊 Demo。">
+<meta name="description" content="市民回報差點出事的路口，和真實事故資料一起看，提早找出危險路口；坑洞、路燈、髒亂也能反映。全桃園 Demo。">
 <meta property="og:type" content="website">
 <meta property="og:title" content="桃過一劫">
 <meta property="og:description" content="差點出事的路口，60 秒告訴市府。市民回報＋真實事故資料，提早找出危險路口（Demo，回報為示意資料）。">
@@ -23,11 +23,10 @@
 <div class="app">
   <header class="head">
     <div class="brand" id="brand">
-      <div><div class="brand-name">桃過一劫</div><div class="brand-sub" id="brandsub">中壢火車站周邊・Demo</div></div>
+      <div><div class="brand-name">桃過一劫</div><div class="brand-sub" id="brandsub">全桃園・Demo</div></div>
     </div>
-    <div class="seg viewseg" id="viewseg" role="group" aria-label="切換市民端、全桃園地圖與市府端">
+    <div class="seg viewseg" id="viewseg" role="group" aria-label="切換市民端與市府端">
       <button type="button" data-view="citizen" aria-pressed="true">市民端</button>
-      <button type="button" data-view="city" aria-pressed="false">全桃園</button>
       <button type="button" data-view="gov" aria-pressed="false">市府端</button>
     </div>
     <div class="head-tags">
@@ -39,7 +38,7 @@
   </header>
   <main class="main">
     <div class="mapwrap">
-      <div id="map" role="region" aria-label="中壢火車站周邊地圖"></div>
+      <div id="map" role="region" aria-label="全桃園地圖"></div>
       <p class="maploading" id="maploading">地圖載入中…</p>
       <div class="mapctl">
         <div class="seg" id="layers" role="group" aria-label="地圖圖層">
@@ -61,7 +60,7 @@
         <div class="chat" id="chat" aria-live="polite"></div>
       </section>
     </div>
-    <aside class="panel" id="panel" aria-label="路口資訊">
+    <aside class="panel" id="panel" aria-label="資訊欄">
       <button class="sheet-handle" id="handle" type="button" aria-label="展開或收合資訊"></button>
       <div class="pin" id="pin"><p class="note">載入中…</p></div>
     </aside>
@@ -73,6 +72,7 @@
 <script src="js/svg.js"></script>
 <script src="js/app.js"></script>
 <script src="js/gov.js"></script>
+<script src="js/kinds.js"></script>
 <script src="js/city.js"></script>
 </body>
 </html>
