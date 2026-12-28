@@ -6,7 +6,8 @@
   var GROUPS = [
     { route: "district", name: "各區排行", note: function () { return "每個行政區前 " + S.meta.district_quota + " 名，每區名額一樣"; } },
     { route: "fast", name: "急件", note: function () { return "人數還少，但有急迫訊號"; } },
-    { route: "direct", name: "隨到隨派", note: function () { return "人數多、等比較久的在前面"; } }
+    { route: "direct", urg: true, name: "急的，馬上處理", note: function () { return "放著不管，今天可能有人受傷"; } },
+    { route: "direct", urg: false, name: "收到就派", note: function () { return "時限短、人數多的在前面"; } }
   ];
   /* 分工：交通每月挑選、常要會勘；其他三類隨到隨派。案件多，先列前面幾件，其他用「再看」展開 */
   var CV, unit = null, limit = 10, force = {};
@@ -26,13 +27,14 @@
     return "other";
   }
   function bucketName(k) { return BUCKETS.filter(function (b) { return b[0] === k; })[0][1]; }
+  function checkOf(L) { return L.pt && L.sub && !L.doneBase && bucketOf(L) === "done" ? CV.chk({ id: L.id }) : null; }
   function whereText(L, k) {
     if (k === "wait") return L.returned ? L.returned.from + " 退回，等改派" : "等派案窗口確認";
     if (k === "doing") return "主責 " + leadOf(L) + "・" + L.stage + (L.dispatched ? "・" + L.case_no : "・還沒派案");
     if (k === "sched") return (L.schedule ? "預計 " + L.schedule.replace("-", " 年 ").replace(/ 0(\d)$/, " $1") + " 月完工・" : "") + "主責 " + leadOf(L) + (L.dispatched ? "" : "・還沒派案");
     if (k === "next") return L.deferred ? "承辦延後：" + L.deferred.reason : "本區名額已滿，下個月優先";
     if (k === "done") {
-      if (!L.doneBase) return L.pt ? "先前已完成" : "先前已改善・" + L.reports.praise + " 人說變好了";
+      if (!L.doneBase) { var ck = checkOf(L); return ck ? "先前已完成・市民檢查：變好了 " + ck.ok + "、還有問題 " + ck.bad : L.pt ? "先前已完成" : "先前已改善・" + L.reports.praise + " 人說變好了"; }
       var bad = L.reports.concern - L.doneBase.c;
       return L.doneMonth.date + " 完工・市民檢查：變好了 " + (L.reports.praise - L.doneBase.p) + "、還是要注意 " + bad + (bad ? "，建議再次現勘" : "");
     }
@@ -107,12 +109,29 @@
     return n + '<span>近三年事故 <b class="mono">' + L.real.acc_recent + "</b> 件" + U.placeTags(L) +
       (L.real.a1_recent ? "・死亡 <b class=\"mono\">" + L.real.a1_recent + "</b> 件" : "") + '<span class="badge real">真實</span></span></p>';
   }
+  function hereText(L) {
+    var n = L.reports.concern, h = L.here == null ? Math.round(n * (0.4 + parseInt(L.id.slice(1), 10) % 5 * 0.1)) : Math.min(L.here, n);
+    return '<p class="note">其中 ' + h + " 人回報時人在現場（只供參考，不影響人數）" + (L.n99 ? "。1999 案件另有 <b>" + L.n99 + "</b> 件，和地圖人數分開算" : "") + "。" + '<span class="badge mock">示意</span></p>';
+  }
+  function limitHTML(L) {
+    var k = kindOf(L); if (!k) return "";
+    return '<p class="case-reason">' + (CV.urgent(L) ? "<b>⚠️ 急：今天可能有人受傷。</b>" : "") + (k.h ? "臺北時限：" + k.t1 + "（參考，桃園時限待確認）" : "臺北的時限表沒有這一項，依一般陳情處理") + "。</p>";
+  }
+  /* 市民選了「不確定」：由承辦判斷。確認之前不能結案，免得修了一個、兩個都算完成。 */
+  function maybeHTML(L) {
+    var o = CV.linksOf(L); if (!o.length) return "";
+    var me = CV.state.pts.filter(function (p) { return p.id === L.id; })[0];
+    return '<div class="maybe"><p class="b-label">可能是同一個，請確認<span class="badge mock">示意</span></p>' + o.map(function (p) {
+      return "<p><b>" + Math.max(1, Math.round(CV.dist(p, me))) + " 公尺外・" + p.n + " 人</b>：" + U.esc(CV.clueText(p)) + (p.look ? "「" + U.esc(p.look) + "」" : "") + (p.onsite ? "<br>🔎 已排到現場確認" : "") + "</p>" + (p.photo ? '<img class="cphoto" src="' + p.photo + '" alt="市民拍的現場照片">' : "") +
+        '<div class="findrow"><button type="button" class="btn small primary" data-merge="' + p.id + '" data-id="' + L.id + '">是同一個，合併</button><button type="button" class="btn small" data-split="' + p.id + '" data-id="' + L.id + '">不是，分開處理</button>' + (p.onsite ? "" : '<button type="button" class="btn small" data-onsite="' + p.id + '" data-id="' + L.id + '">到現場再看</button>') + "</div>";
+    }).join("") + '<p class="note">這裡看的：' + U.esc(CV.clueText(me)) + (me.look ? "「" + U.esc(me.look) + "」" : "") + "</p></div>";
+  }
   function caseCard(L) {
     var site = L.owners.length >= 3;
     return '<article class="case case-' + L.route + '" id="case-' + L.id + '">' +
       '<header>' + (L.prio ? '<b class="pn" title="本月處理順序">' + L.prio + "</b>" : "") + '<button class="case-name" data-go="' + L.id + '">' + U.esc(L.name) + '</button><span class="case-meta">' + U.esc(L.village || L.district) + "・" + U.esc(kindOf(L) ? Object.keys(L.reports.categories)[0] + "・" + L.stage : L.stage) + "</span></header>" +
       '<p class="case-reason">' + U.esc(L.route_reason) + "</p>" +
-      statsHTML(L) +
+      statsHTML(L) + hereText(L) + limitHTML(L) + maybeHTML(L) +
       '<div class="case-ai"><p class="b-label">AI 摘要</p><p>' + U.esc(U.summaryOf(L)) + "</p></div>" +
       '<ul class="case-causes">' + topCauses(L, 2) + "</ul>" +
       ownersHTML(L, site) +
@@ -199,9 +218,10 @@
   /* 處理順序：名額決定「哪些」案件進來（每區前 3 名＋急件，不變）；這裡只排「先處理哪一件」。
      規則看得到、可以解釋：① 近三年有死亡事故 ② 急件 ③ 事故排名與回報排名的平均（0–100，和散布圖同一套）。 */
   function priority(cases) {
-    if (cat()) {  // 隨到隨派：人數多的先，一樣多就看誰等比較久
-      cases.sort(function (a, b) { return !!a.dispatched - !!b.dispatched || b.reports.concern - a.reports.concern || b.age - a.age; });
-      cases.forEach(function (L, i) { L.prio = i + 1; L.prioWhy = [L.reports.concern + " 人", "等了 " + L.age + " 天"]; });
+    if (cat()) {  // 還沒派的先 → 今天可能有人受傷 → 時限短 → 人數多 → 等比較久
+      var lim = function (L) { return window.Kinds.list[L.sub].h || 999; };
+      cases.sort(function (a, b) { return !!a.dispatched - !!b.dispatched || CV.urgent(b) - CV.urgent(a) || lim(a) - lim(b) || b.reports.concern - a.reports.concern || b.age - a.age; });
+      cases.forEach(function (L, i) { L.prio = i + 1; L.prioWhy = (CV.urgent(L) ? ["急"] : []).concat([lim(L) < 999 ? lim(L) + " 小時內" : "一般", L.reports.concern + " 人", "等了 " + L.age + " 天"]); });
       return cases;
     }
     /* 其他路口也用示範區 29 個路口當尺，和散布圖同一套 */
@@ -220,16 +240,34 @@
   }
   function prioSec(list) {
     return '<div class="sec"><div class="sec-h"><h3>' + (cat() ? "先處理哪一件" : "本月處理順序") + '</h3><span class="src">先處理上面的</span></div>' +
-      '<p class="note">' + (cat() ? "排序規則：還沒派的先，再看反映人數，一樣多就看誰等比較久。" : "排序規則：① 近三年有死亡事故 ② 急件 ③ 事故排名和回報排名的平均。只決定先後，不改變名額。") + "</p>" +
+      '<p class="note">' + (cat() ? "排序規則：① 今天可能有人受傷 ② 時限短的 ③ 反映人數。時限參考臺北。" : "排序規則：① 近三年有死亡事故 ② 急件 ③ 事故排名和回報排名的平均。只決定先後，不改變名額。") + "</p>" +
       '<ol class="prio">' + list.slice(0, 8).map(function (L) {
         return '<li><button class="prow" data-go="' + L.id + '"><b class="pn">' + L.prio + '</b><span class="nm">' + U.esc(L.name) + "<small>" + U.esc((L.village || L.district) + "・" + (kindOf(L) ? Object.keys(L.reports.categories)[0] + "・" : "") + (L.dispatched ? "已派案" : "待派案")) + "</small></span>" +
-          '<span class="why">' + L.prioWhy.map(function (w) { return '<i class="' + (w.indexOf("死亡") === 0 ? "w-dead" : w === "急件" ? "w-fast" : "") + '">' + U.esc(w) + "</i>"; }).join("") + "</span></button></li>";
+          '<span class="why">' + L.prioWhy.map(function (w) { return '<i class="' + (w.indexOf("死亡") === 0 ? "w-dead" : w === "急" ? "w-urg" : w === "急件" ? "w-fast" : "") + '">' + U.esc(w) + "</i>"; }).join("") + "</span></button></li>";
       }).join("") + "</ol></div>";
   }
   /* 分工：這一類怎麼派、每個單位手上有幾件；點單位只看它主責的案件 */
   function flowHTML() {
     var f = window.Kinds.flow[cat()], g = CV.state.base.groups[cat()];
-    return '<div class="flow" style="--gc:' + g.color + '"><b>' + g.icon + " " + g.name + "：" + f.name + "</b><p>" + f.how + "</p></div>";
+    return '<div class="flow" style="--gc:' + g.color + '"><b>' + g.icon + " " + g.name + "：" + f.name + "</b><p>" + f.how + "</p></div>" + levelsHTML();
+  }
+  /* 分級制度：平常收著，點開才看 */
+  var TPE = "https://www-ws.gov.taipei/001/Upload/413/relfile/18328/7894/ca4a98f3-a548-44d0-a76c-c566da1427d7.pdf", lvOpen = false;
+  function levelsHTML() {
+    var c = cat(), B = CV.state.base, body;
+    if (!c) body = "<p><b>先問一件事：放著不管，多久會有人受傷？</b></p><p>路口的危險多半要改標線、號誌或路型，牽涉好幾個單位，所以每月挑選、排會勘：</p><ul class=\"plain\"><li><b>每區前 " + S.meta.district_quota + " 名</b>：每區名額一樣，人少的區也輪得到。</li><li><b>急件</b>：人數還少，但最近 " + S.meta.rising.window + " 個月突然變多，或有人擦撞並附照片。每區每月最多 1 件。</li><li><b>先後順序</b>：近三年有死亡事故的先，再來是急件，最後看事故和回報的排名。</li></ul><p class=\"note\">號誌不亮、路面破洞這種馬上有危險的，直接走 1999，不用等每月名單。</p>";
+    else body = "<p><b>先問一件事：放著不管，多久會有人受傷？</b></p><ul class=\"plain\"><li><b>急的，馬上處理</b>：今天就可能有人受傷" + ["", "，例如坑洞比機車輪子大、人孔蓋不見", "，例如路樹快倒了", "，這一類很少見"][c] + "。</li><li><b>收到就派</b>：不會馬上受傷，照時限處理。</li><li><b>每月挑選</b>：只有交通安全，要會勘才能改。</li></ul>" +
+      '<table class="lvt"><tr><th>項目</th><th>第一步</th><th>最後回覆</th></tr>' + B.subs.map(function (x, i) { var k = window.Kinds.list[i]; return x[0] !== c ? "" : "<tr><td>" + x[1] + "</td>" + (k.h ? "<td>" + k.t1 + "</td><td>" + (k.t2 || "同一天") + "</td>" : '<td colspan="2">臺北的表沒有這一項，依一般陳情處理</td>') + "</tr>"; }).join("") + "</table>" +
+      '<p class="note">時限參考<a href="' + TPE + '" target="_blank" rel="noopener">臺北市 1999 派工項目及處理時限表</a>（113/8/30）。桃園的時限還沒查到公開版本，正式上線要由市府確認。</p>';
+    return '<details class="deep" id="levels"' + (lvOpen ? " open" : "") + "><summary>怎麼分急不急？</summary>" + body + "</details>";
+  }
+  /* 市府說修好了，但比較多人說還有問題 */
+  function badSec() {
+    var xs = pool().map(function (L) { return { L: L, c: checkOf(L) }; }).filter(function (x) { return x.c && x.c.bad > x.c.ok; }).sort(function (a, b) { return b.c.bad - a.c.bad; });
+    if (!xs.length) return "";
+    return '<div class="sec" id="badfix"><div class="sec-h"><h3>說修好了，市民說還有問題（' + xs.length + '）</h3><span class="badge mock">示意</span></div><p class="note">建議再去看一次。</p><ol class="prio">' + xs.slice(0, 5).map(function (x) {
+      return '<li><button class="prow" data-go="' + x.L.id + '"><span class="nm">' + U.esc(x.L.name) + "<small>" + U.esc(x.L.village) + "・" + U.esc(Object.keys(x.L.reports.categories)[0]) + '</small></span><span class="why"><i>還有問題 ' + x.c.bad + "</i><i>變好了 " + x.c.ok + "</i></span></button></li>";
+    }).join("") + "</ol></div>";
   }
   function unitSec(cases) {
     var n = {}, w = {};
@@ -242,7 +280,6 @@
   }
   function render() {
     if (!CV || !CV.state.on) return;
-    if (CV.single() < 0) CV.pickGroup(0);
     var t = today(), P = pool(), direct = cat() > 0;
     var full = P.filter(function (L) { return ACTIVE.indexOf(L.route) >= 0; });
     if (unit && !full.some(function (L) { return leadOf(L) === unit; })) unit = null;
@@ -274,13 +311,13 @@
       trackSec() +
       prioSec(cases) +
       GROUPS.map(function (g) {
-        var list = seen.filter(function (L) { return L.route === g.route; });
+        var mineG = function (L) { return L.route === g.route && (g.urg == null || CV.urgent(L) === g.urg); }, list = seen.filter(mineG), tot = cases.filter(mineG).length;
         if ((g.route === "direct") !== direct) return "";
-        return '<div class="sec"><div class="sec-h"><h3>' + g.name + "（" + count(g.route) + "）</h3><span class=\"src\">" + g.note() + "</span></div>" +
-          (list.length ? list.map(caseCard).join("") : '<p class="note">本月沒有案件。</p>') + "</div>";
+        return '<div class="sec"><div class="sec-h"><h3>' + g.name + "（" + tot + "）</h3><span class=\"src\">" + g.note() + "</span></div>" +
+          (list.length ? list.map(caseCard).join("") : '<p class="note">' + (!direct ? "本月沒有案件。" : tot ? "排在後面，按下面的「再看 10 件」。" : "目前沒有案件。") + '</p>') + "</div>";
       }).join("") +
       (cases.length > seen.length ? '<button type="button" class="btn" id="g-more">再看 10 件（還有 ' + (cases.length - seen.length) + " 件）</button>" : "") +
-      (direct ? "" : risingSec(cases)) +
+      (direct ? badSec() : risingSec(cases)) +
       (deferred.length ? '<div class="sec"><div class="sec-h"><h3>延到下個月（' + deferred.length + '）</h3><span class="src">承辦調整，下個月優先</span></div>' + deferred.map(deferredCard).join("") + "</div>" : "") +
       (fixes.length ? '<div class="sec"><div class="sec-h"><h3>權責對照表修正建議（' + fixes.length + '）</h3></div><p class="note">局處退回的理由，彙整給交通局更新權責對照表。</p>' + fixes.map(function (x) {
         return '<p class="accnote">「' + U.esc(x.cause) + "」：" + U.esc(x.from) + " → " + U.esc(x.to || "待確認") + "（" + U.esc(x.reason) + "）</p>";
@@ -301,6 +338,11 @@
     $("pin").innerHTML = html;
     $("govhelp").addEventListener("click", function () { U.openGuide(0); });
     CV.bindScope();
+    $("levels").addEventListener("toggle", function () { lvOpen = this.open; });
+    var link = function (k, f) { $("pin").querySelectorAll("[data-" + k + "]").forEach(function (b) { b.addEventListener("click", function () { f(S.byId[b.dataset.id], b.dataset[k]); }); }); };
+    link("merge", function (L, o) { var n = L.reports.concern, M = CV.merge(L, o); logAdjust(M, "確認是同一個，合併（" + n + " → " + M.reports.concern + " 人）"); U.renderMarkers(); moved(M, "已合併，現在共 " + M.reports.concern + " 人"); focusCard(M.id); });
+    link("split", function (L, o) { CV.split(L, o); logAdjust(L, "確認不是同一個，分開處理"); moved(L, "已分成兩件處理"); focusCard(L.id); });
+    link("onsite", function (L, o) { CV.linksOf(L).forEach(function (p) { if (p.id === o) p.onsite = true; }); logAdjust(L, "到現場確認是不是同一個"); moved(L, "已排到現場確認"); focusCard(L.id); });
     $("c-cats").querySelectorAll("[data-g]").forEach(function (b) { b.addEventListener("click", function () { unit = null; limit = 10; }, true); });
     if ($("g-more")) $("g-more").addEventListener("click", function () { limit += 10; render(); });
     $("pin").querySelectorAll("[data-unit]").forEach(function (b) { b.addEventListener("click", function () { unit = unit === b.dataset.unit ? null : b.dataset.unit || null; limit = 10; render(); }); });
@@ -361,7 +403,7 @@
       service_code: ["traffic-safety", "road-drain", "light-park", "environment"][L.pt ? L.cat : 0], service_name: Object.keys(L.reports.categories).sort(function (a, b) { return L.reports.categories[b] - L.reports.categories[a]; })[0],
       description: U.summaryOf(L), lat: L.lat, long: L.lon, address_string: "桃園市" + (L.village || L.district) + L.name,
       agency_responsible: leadOf(L), agency_assisting: L.owners.filter(function (o) { return o !== leadOf(L); }).join("、"), requested_datetime: today().date,
-      attributes: { case_no: L.case_no, reports: L.reports.concern, route: L.route, accidents_3y: kindOf(L) ? undefined : L.real.acc_recent }
+      attributes: { case_no: L.case_no, reports: L.reports.concern, reports_1999: L.n99 || undefined, urgent: CV.urgent(L) || undefined, route: L.route, accidents_3y: kindOf(L) ? undefined : L.real.acc_recent }
     };
   }
 
@@ -380,7 +422,7 @@
     out = out.slice(0, 4);
     if (!out.length) return '<p class="note">' + (unit ? U.esc(unit) + " 在這個路口沒有對應的回報原因，請確認施工單位。" : "") + "</p>";
     return '<div class="chips">' + out.map(function (x) {
-      var kd = kindOf(L), hit = kd && kd.see.filter(function (z) { return z[0] === x.k; })[0], v = hit ? hit[2] : (FIX_VERB[x.o] || "改善") + "：" + x.k;
+      var kd = kindOf(L), hit = kd && kd.see.concat(kd.now || []).filter(function (z) { return z[0] === x.k; })[0], v = hit ? hit[2] : (FIX_VERB[x.o] || "改善") + "：" + x.k;
       return '<button type="button" class="chip" data-fill="' + target + L.id + '" data-v="' + U.esc(v) + '">' + U.esc(v) + "（" + x.n + " 人）</button>";
     }).join("") + "</div>";
   }
@@ -446,6 +488,7 @@
       moved(L, "已改派給 " + to2 + (L.owners.length > 1 ? "，協辦 " + (L.owners.length - 1) + " 個單位" : "")); focusCard(L.id); return;
     }
     if (kind === "schedule-chips") return;
+    if (kind === "done" && CV.linksOf(L).length) { area.innerHTML = '<p class="gerr">旁邊有一個「可能是同一個」還沒確認。先選合併或分開，才能登錄完工。</p>'; return; }
     if (kind === "done") {
       area.innerHTML = '<form class="gform" novalidate>' +
         '<label for="c-unit-' + L.id + '">施工單位</label><select id="c-unit-' + L.id + '">' + L.owners.map(function (o) { return "<option" + (o === leadOf(L) ? " selected" : "") + ">" + U.esc(o) + "</option>"; }).join("") + "</select>" +
@@ -549,7 +592,7 @@
     var L0 = S.byId[id] || CV.caseOf(CV.byPid(id));
     if (!$("case-" + id) && ACTIVE.indexOf(L0.route) >= 0) {  // 排在後面還沒列出來：補上這張卡
       force[id] = 1; if (unit && leadOf(L0) !== unit) unit = null;
-      if (L0.pt && L0.cat !== cat()) CV.pickGroup(L0.cat);
+      if ((L0.pt ? L0.cat : 0) !== cat()) CV.pickGroup(L0.pt ? L0.cat : 0);
       render(); CV.draw();
     }
     var card = $("case-" + id);
@@ -590,7 +633,6 @@
     U.pulse(L.id);
   }
 
-  var kept = null, last = 0;  // 市民端原本看哪幾類、市府端上次處理哪一類，切換時還原
   function setView(v) {
     var was = S.view;
     S.view = v; CV.endReport(); U.clearNearby();
@@ -600,14 +642,11 @@
     document.body.classList.toggle("gov", v === "gov");
     S.sel = CV.state.sel = null;
     if (v === "gov") {
-      if (was !== "gov") kept = CV.single() < 0;
-      if (CV.single() < 0) CV.pickGroup(last);
-      CV.state.heat = false; CV.state.open = CV.state.school = CV.state.hosp = false; CV.state.sub = -1;
+      CV.state.open = false; CV.state.sub = -1;
       if (A.report) A.report.close();
       U.setScat(window.innerWidth > 820); render(); U.renderMarkers();
     } else {
-      if (was === "gov") last = cat();
-      if (was === "gov" && kept) CV.pickGroup(-1);
+      if (was === "gov") CV.pickGroup(cat());  // 同一類，換回市民端的圖
       U.setScat(S.layer === "compare"); U.renderOverview();
     }
     $("panel").scrollTop = 0;
@@ -618,8 +657,8 @@
     document.querySelectorAll("#viewseg button").forEach(function (b) { b.addEventListener("click", function () { setView(b.dataset.view); }); });
   }
   /* 練習導覽用：存下／還原市府端的紀錄（調整、退回、回覆） */
-  function snapshot() { return JSON.stringify({ replied: replied, adjusted: adjusted, fixes: fixes, track: track, unit: unit, limit: limit, last: last }); }
-  function restore(js) { var o = JSON.parse(js), t = $("govtoast"); replied = o.replied; adjusted = o.adjusted; fixes = o.fixes; track = o.track; unit = o.unit; limit = o.limit; last = o.last; force = {}; if (t) t.remove(); }
+  function snapshot() { return JSON.stringify({ replied: replied, adjusted: adjusted, fixes: fixes, track: track, unit: unit, limit: limit }); }
+  function restore(js) { var o = JSON.parse(js), t = $("govtoast"); replied = o.replied; adjusted = o.adjusted; fixes = o.fixes; track = o.track; unit = o.unit; limit = o.limit; lvOpen = false; force = {}; if (t) t.remove(); }
   /* 改派：選為主責的單位不會同時出現在協辦 */
   document.addEventListener("change", function (e) {
     var id = e.target.id || ""; if (id.indexOf("re-") !== 0) return;

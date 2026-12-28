@@ -654,7 +654,7 @@ table.rules tr.on td{font-weight:700}
 /* ---------- 全桃園地圖 ---------- */
 .ptag{display:inline-block;margin:3px 4px 0 0;padding:1px 7px;border-radius:999px;background:var(--soft);border:1px solid var(--line);font-size:11.5px;color:var(--ink);white-space:normal}
 .case-stats .ptag{margin:0 0 0 6px}
-body:not(.traffic) #layers,body:not(.traffic) .scatcard,body.heat #layers,body.heat .scatcard,body:not(.traffic) .mk,body.heat .mk,#map.far .mk,#map.far .stationlabel{display:none!important}
+body:not(.traffic) #layers,body:not(.traffic) .scatcard,body:not(.traffic) .mk,#map.far .mk,#map.far .stationlabel{display:none!important}
 .citylabel{display:none;font-size:12.5px;font-weight:700;color:var(--ink);text-shadow:0 0 3px var(--surface),0 0 3px var(--surface),0 0 5px var(--surface);pointer-events:none;white-space:nowrap}
 body.city .citylabel{display:block}
 body.city .near-zoom .citylabel{display:none}
@@ -671,16 +671,10 @@ body.city .near-zoom .citylabel{display:none}
 .gicon{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;border:2px solid var(--gc);font-size:13px;line-height:1;background:var(--surface)}
 .chip[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
 body.city .chip{padding:5px 11px}
-.cseg{margin:10px 0 8px;box-shadow:none}
 .gdot{width:11px;height:11px;border-radius:50%;display:inline-block}
 .gdot.fin{background:color-mix(in srgb,var(--ink) 18%,transparent);border:1px solid var(--muted)}
 .gdot.acc{background:color-mix(in srgb,var(--ink) 28%,transparent);border:1px solid var(--ink)}
 .gdot.acc.dead{border:2.5px solid #B23F2C}
-.heatbar{width:70px;height:10px;display:inline-block;background:linear-gradient(90deg,#FDD49E,#FC8D59,#D7301F,#7F0000)}
-.ref-park{width:12px;height:12px;background:rgba(43,122,87,.4);display:inline-block}
-.ref-pipe{width:16px;height:3px;background:#2E8BC0;display:inline-block}
-.ref-sensor{width:9px;height:9px;border-radius:50%;background:#fff;border:2px solid #0B5C8A;display:inline-block}
-.ref-lamp{width:9px;height:9px;border-radius:50%;background:#F2C230;border:1px solid #6B5400;display:inline-block}
 .prog{display:flex;height:16px;gap:2px;overflow:hidden;border-radius:2px}
 .prog i{display:block;min-width:2px}
 .p0{background:#B9BEC2}.p1{background:#A9CBE3}.p2{background:#5E9CC8}.p3{background:#1D5C8A}.p4{background:#2B7A57}
@@ -722,3 +716,24 @@ p.big b{font-size:26px}
 .ulist i{display:block;height:8px;background:var(--accent)}
 .flow{margin:10px 0 0;padding:10px 12px;border-left:4px solid var(--gc,var(--ink));background:var(--soft)}
 .flow p{margin:2px 0 0;font-size:13px;line-height:1.6}
+.linkline{width:22px;height:0;border-top:2px dashed var(--ink);display:inline-block;vertical-align:middle}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.vh:focus-visible+*,label:has(+.vh:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
+.cphoto{max-width:100%;max-height:240px;border:1px solid var(--line);border-radius:2px;display:block;margin-top:8px}
+.cand{display:flex;gap:10px;align-items:center;width:100%;padding:8px 0;border-top:1px dashed var(--line)}
+.cand>div{flex:1;min-width:0}
+.cand small{display:block;color:var(--muted);line-height:1.6}
+.cand img{width:56px;height:56px;object-fit:cover;border-radius:2px}
+.cand .btn{flex:none}
+.linkbtn{border:0;background:none;padding:0;font:inherit;color:var(--accent);text-decoration:underline;cursor:pointer}
+.now .btn{display:inline-block;margin:8px 0;text-decoration:none}
+.chk{margin-top:10px}.chk .prog,.chk p{width:100%;margin:0}
+.pbad{background:#B23F2C}
+#c-ask textarea{width:100%;box-sizing:border-box;min-height:56px;padding:8px;border:1.5px solid var(--line);border-radius:2px;font:inherit;background:var(--surface);color:var(--ink)}
+#c-ask .findrow{margin:10px 0;flex-wrap:wrap;align-items:center}
+#rules li{margin-bottom:6px}
+.maybe{margin:10px 0;padding:10px 12px;border:1.5px dashed var(--ink);border-radius:2px;font-size:13px}
+.maybe p{margin:0 0 6px}.maybe .findrow{flex-wrap:wrap}
+.why .w-urg{background:#B23F2C;color:#fff;border-color:#B23F2C}
+.lvt{width:100%;border-collapse:collapse;font-size:12.5px;margin:8px 0}
+.lvt td,.lvt th{border-bottom:1px solid var(--line);padding:6px 6px 6px 0;text-align:left;vertical-align:top;line-height:1.5}

@@ -17,6 +17,26 @@
   var CV = window.CityView;
   check(document.querySelectorAll("#viewseg button").length === 2, "只分市民端、市府端");
   check(CV.scopeText() === "全桃園" && document.querySelectorAll(".gbtn").length === 4, "打開就是全桃園，有四類可以選");
+  check(CV.single() === 0 && document.querySelectorAll('.gbtn[aria-pressed="true"]').length === 1, "一次只看一類，預設交通安全");
+  document.querySelector('[data-g="2"]').click();
+  check(CV.single() === 2 && !document.querySelector("#pin .ptag"), "換成路燈公園：只看這一類，不標學校醫院");
+  document.querySelector('[data-g="0"]').click();
+  check(document.querySelector("#rules") && document.querySelector("#rules").textContent.indexOf("按回報不給點") >= 0, "市民端一開始就說明點數和避免亂報的規則");
+  check(!document.querySelector("[data-heat],[data-ref]"), "沒有熱點圖和設施疊圖");
+  // 可能是同一個：沒確認前不能結案，合併後人數相加
+  var pm = CV.state.pts.filter(function (x) { return x.maybe && x.st < 4; })[0], base = CV.state.pts.filter(function (x) { return x.id === pm.maybe; })[0], nn = base.n + pm.n;
+  CV.open(pm.id, false);
+  check(document.querySelector("#c-maybe"), "可能重複的點，市民看得到「市府正在確認」");
+  window.GovView.setView("gov");
+  check(document.querySelector("#levels") && !document.querySelector("#levels").open, "分級說明平常收著");
+  CV.open(base.id, false);
+  var mc = function () { return document.getElementById("case-" + base.id); };
+  mc().querySelector('[data-act="done"]').click();
+  check(!document.getElementById("c-text-" + base.id), "還沒確認是不是同一個，不能登錄完工");
+  mc().querySelector("[data-merge]").click();
+  check(S.byId[base.id].reports.concern === nn && !CV.state.pts.some(function (x) { return x.id === pm.id; }), "合併後人數相加、只剩一個點");
+  if (document.getElementById("govtoast")) document.getElementById("govtoast").remove();
+  window.GovView.setView("citizen"); CV.pickGroup(0); A.util.renderOverview();
   // 示範區：只看交通，地圖移到中壢火車站周邊
   CV.demoArea(); A.util.renderOverview(); A.util.fitAll(false); await sleep(800);
   check(Object.keys(S.markers).length === S.locs.length, "每個路口都有標記：" + S.locs.length);
@@ -271,6 +291,14 @@
     A.select(C2.id, false);
     check(document.getElementById("pin").textContent.indexOf("現勘後視距符合規範") >= 0, "市民端看得到不改善的理由");
   } catch (e) { check(false, "市府端：" + e.message); }
+
+  // 剛完工的案件要寫完工日期，不能寫成「先前已完成」
+  try {
+    var Gv = window.GovView, Lp = window.CityView.pool(1).filter(function (x) { return x.stage === "已收到" && !window.CityView.linksOf(x).length; })[0];
+    window.CityView.pickGroup(1); Gv.setView("gov"); Gv.complete(Lp, "修補坑洞", Lp.owners[0]); Gv.showTrack("done");
+    check(document.querySelector('#track [data-go="' + Lp.id + '"]').textContent.indexOf("完工・市民檢查") >= 0, "剛完工的案件顯示完工日期與市民檢查");
+    Gv.setView("citizen"); window.CityView.pickGroup(0); window.DemoApp.util.renderOverview();
+  } catch (e) { check(false, "完工：" + e.message); }
 
   // 最近變多（示意）：地圖標記、概覽清單、小檔案、市府端提醒
   try {
