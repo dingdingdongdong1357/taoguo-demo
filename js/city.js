@@ -128,6 +128,11 @@
     $("pin").querySelectorAll("[data-per]").forEach(function (b) { b.addEventListener("click", function () { C.period = b.dataset.per; render(); }); });
     $("pin").querySelectorAll("[data-say]").forEach(function (b) { ["mouseenter", "focus", "click"].forEach(function (e) { b.addEventListener(e, function () { $("msay").textContent = b.dataset.say; }); }); });
   }
+  /* 噪音的 24 小時圖要和「什麼時候最吵」的答案一致 */
+  function hoursOf(k, lv, n) {
+    if (k.viz !== "clock") return window.Kinds.hours(k.time, n);
+    return k.lv.map(function (x, i) { return window.Kinds.hours(["day", "night", "late"][i], lv[x] || 0); }).reduce(function (a, b) { return a.map(function (v, j) { return v + b[j]; }); });
+  }
   function caseOf(p) {
     if (p.demo) return S.byId[p.demo];
     if (p.L) return p.L;
@@ -156,7 +161,7 @@
     }
     if (p.here == null) p.here = Math.round(n * (0.4 + seed % 5 * 0.1));
     var L = { id: p.id, pt: true, n99: p.n99 || 0, here: p.here, sub: p.sub, cat: sub(p)[0], name: p.place, district: dName(C.base.villages[p.v][1]), village: vName(p.v), lon: p.lon, lat: p.lat, age: p.age, real: real,
-      reports: { concern: n, praise: 0, categories: cats, causes: causes, users: p.sub ? {} : split(n, ["機車", "行人", "汽車", "自行車"], seed), hours: window.Kinds.hours(k.time, n), severity: p.sub ? {} : lv },
+      reports: { concern: n, praise: 0, categories: cats, causes: causes, users: p.sub ? {} : split(n, ["機車", "行人", "汽車", "自行車"], seed), hours: hoursOf(k, lv, n), severity: p.sub ? {} : lv },
       levels: lv, owners: owners, comments: [], repairs: [], stage: STAGE[p.st], improved: false,
       timeline: [{ type: "stage", n: 1, start: C.base.asof.slice(0, 7), end: null, months: Math.max(1, Math.round(p.age / 30)), current: true }], trend: { start: C.base.asof.slice(0, 7), counts: [], rising: false } };
     L.doneDays = p.st === 4 ? doneDays(p) : null;
@@ -644,7 +649,7 @@
     var L = caseOf(p), r = L.reports, c = p.sub ? sub(p)[1] : a[0], m = mine();
     r.concern += 1; r.categories[c] = (r.categories[c] || 0) + 1;
     if (p.sub) { r.causes[c] = r.causes[c] || {}; r.causes[c][a[0]] = (r.causes[c][a[0]] || 0) + 1; } else { r.severity[a[1]] = (r.severity[a[1]] || 0) + 1; if (who) r.users[who] = (r.users[who] || 0) + 1; }
-    if (p.sub) L.levels[a[1]] = (L.levels[a[1]] || 0) + 1;
+    if (p.sub) { L.levels[a[1]] = (L.levels[a[1]] || 0) + 1; r.hours = hoursOf(window.Kinds.list[p.sub], L.levels, r.concern); }
     if (!p.own && !m.me[p.id]) { m.me[p.id] = 1; save(m); }
     if (here) L.here += 1;
     if (isDanger(p.sub, a)) L.danger = 1;
