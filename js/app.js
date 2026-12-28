@@ -192,6 +192,17 @@
     $("zin").addEventListener("click", function () { map.zoomIn(); });
     $("zout").addEventListener("click", function () { map.zoomOut(); });
   }
+  /* 從全桃園地圖回來：範圍與縮放改回示範區 */
+  function restoreMap() {
+    var b = S.meta.bbox;
+    S.map.setMinZoom(12.6); S.map.setMaxBounds([[b[0] - 0.01, b[1] - 0.008], [b[2] + 0.01, b[3] + 0.008]]);
+    fitAll(false);
+  }
+  /* 學校、醫院附近：只是參考，不影響排名 */
+  function placeTags(L) {
+    var t = S.tags && S.tags[L.id]; if (!t) return "";
+    return (t[0] ? '<span class="ptag">🏫 ' + esc(t[0]) + "附近</span>" : "") + (t[1] ? '<span class="ptag">🏥 ' + esc(t[1]) + "附近</span>" : "");
+  }
   function onZoom() { $("map").classList.toggle("hide-labels", S.map.getZoom() < 13.9); }
   function fitAll(animate) {
     var lons = S.locs.map(function (L) { return L.lon; }), lats = S.locs.map(function (L) { return L.lat; });
@@ -257,6 +268,7 @@
     renderMarkers();
   }
   function renderMarkers() {
+    if (S.view === "city") return;  // 全桃園地圖有自己的點和圖例
     var zf = S.map ? Math.max(0.6, Math.min(1, (S.map.getZoom() - 11.6) / 2.8)) : 1;
     S.locs.forEach(function (L) {
       if (!S.markers[L.id]) return; // map not ready yet
@@ -452,7 +464,7 @@
     navigator.geolocation.getCurrentPosition(function (pos) {
       if (!S.near) return;
       var c = { lon: pos.coords.longitude, lat: pos.coords.latitude, name: "你的位置" }, b = S.meta.bbox;
-      if (c.lon < b[0] - 0.005 || c.lon > b[2] + 0.005 || c.lat < b[1] - 0.005 || c.lat > b[3] + 0.005) { fallback("你目前不在 Demo 範圍（中壢火車站周邊），先用中壢火車站示範；正式版會涵蓋全桃園。"); return; }
+      if (c.lon < b[0] - 0.005 || c.lon > b[2] + 0.005 || c.lat < b[1] - 0.005 || c.lat > b[3] + 0.005) { fallback("你目前不在 Demo 範圍（中壢火車站周邊），先用中壢火車站示範。其他地方請看上面的「全桃園」。"); return; }
       S.near.c = c; S.near.status = "gps"; S.near.msg = ""; renderNearby(); drawNearby();
     }, function () { fallback("沒有取得定位權限，先用中壢火車站示範。"); }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
   }
@@ -510,7 +522,7 @@
     setScat(layer === "compare" || (S.view === "gov" && window.innerWidth > 820));
     document.querySelectorAll("#layers button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.layer === layer); });
     renderMarkers();
-    if (S.view === "gov") return;  // 市府端只換地圖，側欄的案件要留著
+    if (S.view !== "citizen") return;  // 市府端只換地圖，側欄的案件要留著
     if (!S.sel) { if (S.near) renderNearby(); else renderOverview(); }
   }
   /* ---------------- panel: overview ---------------- */
@@ -560,7 +572,7 @@
       var hits = searchLocs(this.value);
       $("qres").innerHTML = this.value.trim() ? (hits.length ? hits.map(function (L) {
         return '<li><button class="brow" data-id="' + L.id + '">' + careBadge(L, 24) + '<span class="nm">' + esc(L.name) + '</span><span class="mono v">' + esc(L.district) + "</span></button></li>";
-      }).join("") : '<li class="note">找不到符合的路口。Demo 只有中壢火車站周邊 ' + S.locs.length + " 個路口。</li>") : "";
+      }).join("") : '<li class="note">找不到符合的路口。Demo 只有中壢火車站周邊 ' + S.locs.length + " 個路口，其他地方請看上面的「全桃園」。</li>") : "";
       $("qres").querySelectorAll(".brow").forEach(function (b) { b.addEventListener("click", function () { select(b.dataset.id, true); }); });
     });
     $("pin").querySelectorAll(".btabs button").forEach(function (b) { b.addEventListener("click", function () { S.board = b.dataset.d; renderOverview(); }); });
@@ -745,7 +757,7 @@
   function needOverview() { if (!$("phone").hidden) R.close(); if (!document.querySelector(".sec.explore") && !document.querySelector("#achopen")) renderOverview(); }
   function needExploreCard() { if (!document.querySelector("#x-ok") && !document.querySelector(".xcard.done")) { var L = exploreTargets()[0]; if (L) select(L.id, true); } }
   function needAch() { if (!document.querySelector(".bgrid")) renderAchievements(); }
-  function toCitizen() { if (S.view === "gov" && window.GovView) window.GovView.setView("citizen"); }
+  function toCitizen() { if (S.view !== "citizen" && window.GovView) window.GovView.setView("citizen"); }
   /* 整趟練習固定同一個案件：優先挑還沒派案的 */
   function practiceCase() {
     if (!G.caseId) {
@@ -853,6 +865,7 @@
     if (view !== "gov") renderOverview();
   }
   function openGuide(start) {
+    if (S.view === "city") toCitizen();
     G.set = S.view === "gov" ? "gov" : "citizen"; G.i = start || 0; G.run += 1; G.waiting = false; G.caseId = null;
     var el = $("guide");
     if (!el) {
@@ -1222,7 +1235,7 @@
       (myReport(L.id) ? '<p class="minenote"><i class="mineb static">我</i>你在 ' + mmdd(myReport(L.id).date) + " 回報過這裡：" + esc(myLine(myReport(L.id))) + "。目前進度：" + esc(progressLabel(L)) + "</p>" : "") +
       '<div class="titlerow"><div class="wx">' + careBadge(L, 52) + '</div><div><p class="eyebrow">路口小檔案</p><h1 class="ptitle">' + esc(L.name) + '</h1></div></div>' +
       '<div class="tagsrow"><span class="qtag" style="--qc:var(' + q.v + ');background:var(' + q.v + ')">' + q.name + '</span><span class="stagetag">處理進度：' + esc(progressLabel(L)) + "</span>" + (L.trend.rising ? '<span class="stagetag risetag">' + RISE_TAG + "最近變多</span>" : "") + "</div>" +
-      '<p class="wxline">' + careText(L) + "・" + esc(L.district) + "</p>" +
+      '<p class="wxline">' + careText(L) + "・" + esc(L.district) + "</p>" + (placeTags(L) ? "<p>" + placeTags(L) + "</p>" : "") +
 
       summaryCard(L) +
       exploreCardHTML(L) +
@@ -1332,7 +1345,7 @@
       R.opts(["看這個路口", "關閉"], function (t) { if (t === "看這個路口") { R.close(); select(L.id, true); } else R.close(); });
       renderMarkers();
     },
-    close: function () { $("phone").hidden = true; R.waitingForPick = false; $("phone").classList.remove("peek"); if (S.view !== "gov" && !S.sel) renderOverview(); },
+    close: function () { $("phone").hidden = true; R.waitingForPick = false; $("phone").classList.remove("peek"); if (S.view === "citizen" && !S.sel) renderOverview(); },
     scroll: function () { var c = $("chat"); c.scrollTop = c.scrollHeight; },
     bot: function (html) { var d = document.createElement("div"); d.className = "msg bot"; d.innerHTML = html; $("chat").appendChild(d); R.scroll(); return d; },
     me: function (text) { var d = document.createElement("div"); d.className = "msg me"; d.textContent = text; $("chat").appendChild(d); R.scroll(); },
@@ -1403,6 +1416,9 @@
         var m = document.createElement("button"); m.className = "opt"; m.type = "button"; m.textContent = "我去地圖上點";
         m.addEventListener("click", function () { $("phone").classList.add("peek"); R.bot("好，點地圖上任何一個路口。"); });
         list.appendChild(m);
+        var o = document.createElement("button"); o.className = "opt"; o.type = "button"; o.textContent = "不在路口，或是別的問題";
+        o.addEventListener("click", function () { R.close(); window.CityView.report(); });
+        list.appendChild(o);
         if (q.trim() && !hits.length) { var e = document.createElement("span"); e.className = "note"; e.textContent = "找不到符合的路口"; list.insertBefore(e, m); }
       };
       box.querySelector("input").addEventListener("input", function () { draw(this.value); });
@@ -1535,6 +1551,7 @@
   function applyHash() {
     var h = (location.hash || "").slice(1);
     if (h === "accidents" || h === "compare") setLayer(h);
+    if (h === "city" && window.GovView) window.GovView.setView("city");
     if (h === "gov" && window.GovView) window.GovView.setView("gov");
     var m = /^profile-(L\d+)$/.exec(h);
     if (m && S.byId[m[1]]) select(m[1], true);
@@ -1590,7 +1607,7 @@
   function boot() {
     $("brand").insertAdjacentHTML("afterbegin", K.brand());
     document.querySelectorAll("#layers button").forEach(function (b) { b.addEventListener("click", function () { setLayer(b.dataset.layer); }); });
-    $("report").addEventListener("click", function () { R.open({}); });
+    $("report").addEventListener("click", function () { if (S.view === "city" && window.CityView) window.CityView.report(); else R.open({}); });
     $("near").addEventListener("click", openNearby);
     $("help").addEventListener("click", function () { openGuide(0); });
     setScat(false);
@@ -1607,10 +1624,11 @@
     new MutationObserver(recolorMap).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
     var types = fetch("data/accident_types.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    var tags = fetch("data/city/near.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
     Promise.all(["data/roads.geojson", "data/locations.json", "data/meta.json"].map(function (u) {
       return fetch(u, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error(u + " " + r.status); return r.json(); });
-    }).concat([types])).then(function (res) {
-      S.roads = res[0]; S.locs = res[1]; S.meta = res[2]; S.types = res[3];
+    }).concat([types, tags])).then(function (res) {
+      S.roads = res[0]; S.locs = res[1]; S.meta = res[2]; S.types = res[3]; S.tags = res[4];
       S.locs.forEach(function (L) { S.byId[L.id] = L; });
       renderOverview();
       autoReport();
@@ -1624,7 +1642,7 @@
     });
   }
   window.DemoApp = { state: S, select: select, setLayer: setLayer, report: R, mapStyle: mapStyle,
-    util: { canPraise: canPraise, progressLabel: progressLabel, esc: esc, summaryOf: summaryOf, careBadge: careBadge, ownerOf: ownerOf, hasUpdate: hasUpdate, perMonth: perMonth,
+    util: { restoreMap: restoreMap, placeTags: placeTags, canPraise: canPraise, progressLabel: progressLabel, esc: esc, summaryOf: summaryOf, careBadge: careBadge, ownerOf: ownerOf, hasUpdate: hasUpdate, perMonth: perMonth,
             renderMarkers: renderMarkers, renderOverview: renderOverview, openGuide: openGuide, tourState: function () { return { i: G.i, set: G.set, st: TOUR[G.set][G.i], open: $("guide") && !$("guide").hidden }; }, refresh: refresh, pulse: pulse, careText: careText,
             risingOf: risingOf, trendNumbers: trendNumbers, RISE_TAG: RISE_TAG, ranks: ranks, setScat: setScat, hideFixToast: hideFixToast, deadTag: deadTag } };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();

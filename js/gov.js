@@ -97,7 +97,7 @@
     return '<article class="case case-' + L.route + '" id="case-' + L.id + '">' +
       '<header>' + (L.prio ? '<b class="pn" title="本月處理順序">' + L.prio + "</b>" : "") + '<button class="case-name" data-go="' + L.id + '">' + U.esc(L.name) + '</button><span class="case-meta">' + U.esc(L.district) + "・" + U.esc(L.stage) + "</span></header>" +
       '<p class="case-reason">' + U.esc(L.route_reason) + "</p>" +
-      '<p class="case-stats"><span><b class="mono">' + L.reports.concern + '</b> 人回報<span class="badge mock">示意</span></span><span>近三年事故 <b class="mono">' + L.real.acc_recent + "</b> 件" +
+      '<p class="case-stats"><span><b class="mono">' + L.reports.concern + '</b> 人回報<span class="badge mock">示意</span></span><span>近三年事故 <b class="mono">' + L.real.acc_recent + "</b> 件" + U.placeTags(L) +
       (L.real.a1_recent ? "・死亡 <b class=\"mono\">" + L.real.a1_recent + "</b> 件" : "") + '<span class="badge real">真實</span></span></p>' +
       '<div class="case-ai"><p class="b-label">AI 摘要</p><p>' + U.esc(U.summaryOf(L)) + "</p></div>" +
       '<ul class="case-causes">' + topCauses(L, 2) + "</ul>" +
@@ -514,7 +514,7 @@
     tags.push('<span class="qtag">' + Q[L.quadrant] + "</span>");
     var html = '<article class="case quick" id="quick"><header><button class="case-name" data-go="' + L.id + '">' + U.esc(L.name) + '</button><span class="case-meta">' + U.esc(L.district) + "・" + U.esc(L.route === "next" ? "下個月優先" : L.stage) + "</span></header>" +
       '<p class="qtags">' + tags.join("") + '<span class="note">本月沒有送審，承辦主動查看</span></p>' +
-      '<p class="case-stats"><span><b class="mono">' + L.reports.concern + '</b> 人回報<span class="badge mock">示意</span></span><span>近三年事故 <b class="mono">' + L.real.acc_recent + "</b> 件" +
+      '<p class="case-stats"><span><b class="mono">' + L.reports.concern + '</b> 人回報<span class="badge mock">示意</span></span><span>近三年事故 <b class="mono">' + L.real.acc_recent + "</b> 件" + U.placeTags(L) +
       (L.real.a1_recent ? "・死亡 <b class=\"mono\">" + L.real.a1_recent + "</b> 件" : "") + '<span class="badge real">真實</span></span></p>' +
       (L.trend.rising && !L.improved ? '<p class="case-reason">每月回報 ' + U.trendNumbers(L).before + " → " + U.trendNumbers(L).recent + " 人</p>" : "") +
       '<div class="case-ai"><p class="b-label">AI 摘要</p><p>' + U.esc(U.summaryOf(L)) + "</p></div>" +
@@ -534,13 +534,18 @@
   }
 
   function setView(v) {
+    var was = S.view, CV = window.CityView;
+    if (v === was && v === "city") return;
     S.view = v;
+    if (was === "city" && CV) CV.leave();
+    if ($("brandsub")) $("brandsub").textContent = v === "city" ? "全桃園・Demo" : "中壢火車站周邊・Demo";
     if ($("govtoast")) $("govtoast").remove();
     U.hideFixToast();
     document.querySelectorAll("#viewseg button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.view === v); });
     document.body.classList.toggle("gov", v === "gov");
     U.setScat(v === "gov" ? window.innerWidth > 820 : S.layer === "compare");
-    if (v === "gov") { S.sel = null; if (A.report) A.report.close(); render(); U.renderMarkers(); }
+    if (v === "city") { if (A.report) A.report.close(); if (CV) CV.enter(); }
+    else if (v === "gov") { S.sel = null; if (A.report) A.report.close(); render(); U.renderMarkers(); }
     else U.renderOverview();
     $("panel").scrollTop = 0;
   }

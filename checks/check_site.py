@@ -54,8 +54,13 @@ check(".env" in gi and "data-prep/raw/" in gi, ".gitignore 排除 .env 與原始
 tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True).stdout.split()
 check(not any(t.endswith(".env") for t in tracked), "git 沒有追蹤任何 .env")
 
-size = sum(p.stat().st_size for p in (ROOT / "data").glob("*"))
+size = sum(p.stat().st_size for p in (ROOT / "data").glob("*.*"))
 check(size < 2_000_000, f"網頁資料小於 2MB：{size:,} bytes")
+CITY = ROOT / "data" / "city"
+first = sum((CITY / n).stat().st_size for n in ["base.json", "points.json", "inters.json", "admin.geojson", "major.geojson"])
+check(first < 2_000_000, f"全桃園地圖第一次載入小於 2MB：{first:,} bytes")
+total = sum(p.stat().st_size for p in CITY.glob("*"))
+check(total < 7_000_000, f"全桃園資料合計小於 7MB：{total:,} bytes")
 
 print(f"CP2 程式檢查：通過 {len(passes)} 項，失敗 {len(fails)} 項")
 for m in fails:
