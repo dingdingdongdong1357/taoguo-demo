@@ -744,9 +744,11 @@
     });
     return best;
   }
+  /* 兩圈：r 以內算同一處，直接合併；r 到 FAR 可能是定位偏掉，列出來但先分開記，市府確認才合併 */
+  var FAR = 50, MAX_HIT = 5;
   function samePlace(q, sb) {
-    var r = C.base.subs[sb][2];
-    return C.pts.filter(function (p) { return p.sub === sb && p.st < 4; }).map(function (p) { return { p: p, d: dist(p, q) }; }).filter(function (x) { return x.d <= r; }).sort(function (a, b) { return a.d - b.d; }).slice(0, 3);
+    var r = C.base.subs[sb][2], R = Math.max(r, FAR);
+    return C.pts.filter(function (p) { return p.sub === sb && p.st < 4; }).map(function (p) { var d = dist(p, q); return { p: p, d: d, far: d > r }; }).filter(function (x) { return x.d <= R; }).sort(function (a, b) { return a.d - b.d; }).slice(0, MAX_HIT);
   }
   function head(n, t) { return '<button class="back" id="c-cancel">← 取消回報</button><p class="eyebrow">回報・第 ' + n + ' 步（共 3 步）<span class="badge mock">示意，不會送出</span></p><h1 class="ptitle">' + t + "</h1>"; }
   function panel(html, back) { $("pin").innerHTML = html; $("panel").scrollTop = 0; $("panel").classList.add("expanded"); $("c-cancel").addEventListener("click", back || function () { endReport(); render(); }); }
@@ -794,12 +796,19 @@
     var hits = samePlace(q, C.rep.sub), s = C.base.subs[C.rep.sub]; C.rep.maybe = null;
     var again = prevFix({ sub: C.rep.sub, lon: q.lon, lat: q.lat, age: 0 });
     if (hits.length) {
-      box.innerHTML = '<div class="same"><p class="b-label">附近已經有人反映「' + s[1] + '」，是同一個嗎？</p>' + hits.map(function (h, i) {
-        return '<div class="cand">' + (h.p.photo ? '<img src="' + h.p.photo + '" alt="現場照片">' : "") + "<div><b>" + Math.max(1, Math.round(h.d)) + " 公尺外・" + h.p.n + " 人反映</b><small>" + esc(clueText(h.p)) + (h.p.look ? "<br>「" + esc(h.p.look) + "」" : "") + "<br>" + C.base.status[h.p.st] + '</small></div><button type="button" class="btn primary small" ' + (i ? "" : 'id="c-same" ') + 'data-hit="' + h.p.id + '">就是這個</button></div>';
-      }).join("") + '<div class="findrow"><button type="button" class="btn" id="c-new">都不是，是另一個</button><button type="button" class="btn" id="c-unsure">不確定</button></div><p class="note">選「不確定」會先分開記，由市府到現場確認。</p></div>';
+      var row = function (h, i) {
+        return '<div class="cand">' + (h.p.photo ? '<img src="' + h.p.photo + '" alt="現場照片">' : "") + "<div><b>" + Math.max(1, Math.round(h.d)) + " 公尺外・" + h.p.n + " 人反映</b><small>" + esc(clueText(h.p)) + (h.p.look ? "<br>「" + esc(h.p.look) + "」" : "") + "<br>" + C.base.status[h.p.st] + '</small></div><button type="button" class="btn small' + (h.far ? "" : " primary") + '" ' + (i ? "" : 'id="c-same" ') + (h.far ? "data-far" : "data-hit") + '="' + h.p.id + '">' + (h.far ? "可能是這個" : "就是這個") + "</button></div>";
+      }, near1 = hits.filter(function (h) { return !h.far; }), far1 = hits.filter(function (h) { return h.far; });
+      box.innerHTML = '<div class="same"><p class="b-label">' + (near1.length ? "附近已經有人反映「" + s[1] + "」，是同一個嗎？" : s[2] + " 公尺內還沒有人反映「" + s[1] + "」，但稍遠的地方有。") + "</p>" + near1.map(row).join("") +
+        (far1.length ? '<p class="b-label" id="c-farh">稍遠一點，也看一下</p><p class="note">定位可能會偏。選這裡的會<b>先分開記</b>，市府確認是同一個才合併。</p>' + far1.map(function (h, i) { return row(h, near1.length + i); }).join("") : "") +
+        '<div class="findrow"><button type="button" class="btn" id="c-new">都不是，是另一個</button><button type="button" class="btn" id="c-unsure">不確定</button></div><p class="note">選「不確定」會先分開記，由市府到現場確認。</p></div>';
       box.querySelectorAll("[data-hit]").forEach(function (b) { b.addEventListener("click", function () {
         var p = byPid(b.dataset.hit), gps = C.rep.gps; endReport(); if (!inScope(p.v)) C.scope = [];
         if (U.myReport(p.id, "concern") || p.own || mine().me[p.id]) open(p.id, true); else { goTo(p); ask(p, gps); }
+      }); });
+      box.querySelectorAll("[data-far]").forEach(function (b) { b.addEventListener("click", function () {
+        var p = byPid(b.dataset.far);
+        if (U.myReport(p.id, "concern") || p.own || mine().me[p.id]) { endReport(); if (!inScope(p.v)) C.scope = []; open(p.id, true); } else { C.rep.maybe = p.id; detail(); }
       }); });
       $("c-unsure").addEventListener("click", function () { C.rep.maybe = hits[0].p.id; detail(); });
     } else {

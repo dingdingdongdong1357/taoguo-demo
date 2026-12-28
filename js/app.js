@@ -901,7 +901,7 @@
       { t: "在地圖上點位置", b: "<b>點地圖任何一個地方</b>，會放下大頭針。不用剛好在路口。", wait: 700,
         act: function () { if (!repStep(2)) { picks(); document.querySelector('[data-s="' + EX[G.cat].sub + '"]').click(); } S.map.jumpTo({ center: EX[G.cat].place, zoom: 16 }); },
         until: function () { var r = window.CityView.state.rep; return r && r.at && !!document.querySelector("#c-found button"); }, el: q("#map") },
-      { t: "是同一個嗎？", b: "附近有人講過，會把每一個都列出來，附上距離和樣子。認不出來就選「不確定」，由市府到現場確認。<b>選一個按鈕</b>往下走。", until: function () { return !!$("c-ask"); }, el: q("#c-found") },
+      { t: "是同一個嗎？", b: "附近有人講過，會由近到遠列出來，附上距離和樣子。很近的選了就算同一件；<b>稍遠的先分開記</b>，市府確認才合併。認不出來就選「不確定」，由市府到現場確認。<b>選一個按鈕</b>往下走。", until: function () { return !!$("c-ask"); }, el: q("#c-found") },
       { t: "回答完，送出", b: "每題<b>選一個，再按「送出」</b>。「長什麼樣子」會公開，「跟市府說的」不公開，都可以不寫。", until: joined, el: q("#c-ask") },
       { t: "你的點上地圖了", b: "之後別人經過，也可以說「我也遇到」。市府一有進度，這裡就會更新。", el: q(".ptcard") },
       { t: "練習完成！", b: "你已經走完一次：選地方 → 看地圖 → 我也遇到 → 自己放點。<br>隨時按右上角 ? 可以換一類再練習。" }
