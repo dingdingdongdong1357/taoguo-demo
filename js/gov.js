@@ -10,18 +10,19 @@
   var replied = [], adjusted = [];
   /* 案件去哪了：每個路口只會在一格，做完動作自動打開那一格 */
   var track = null, toastTimer = null;
-  var BUCKETS = [["wait", "待派案"], ["doing", "處理中"], ["next", "下個月"], ["done", "已完工"], ["no", "不改善"], ["other", "未送審"]];
+  var BUCKETS = [["wait", "待派案"], ["doing", "處理中"], ["sched", "已排程"], ["next", "下個月"], ["done", "已完工"], ["no", "不改善"], ["other", "未送審"]];
   function bucketOf(L) {
     if (L.improved || L.stage === "已改善") return "done";
     if (L.stage === "評估後不改善") return "no";
     if (L.route === "next") return "next";
-    if (L.route === "district" || L.route === "fast") return L.dispatched ? "doing" : "wait";
+    if (L.route === "district" || L.route === "fast") return L.stage === "已排程" ? "sched" : L.dispatched || L.stage === "改善中" ? "doing" : "wait";
     return "other";
   }
   function bucketName(k) { return BUCKETS.filter(function (b) { return b[0] === k; })[0][1]; }
   function whereText(L, k) {
     if (k === "wait") return L.returned ? L.returned.from + " 退回，等改派" : "等派案窗口確認";
-    if (k === "doing") return "主責 " + L.dispatched.lead + "・" + L.stage + "・" + L.case_no;
+    if (k === "doing") return "主責 " + leadOf(L) + "・" + L.stage + (L.dispatched ? "・" + L.case_no : "・還沒派案");
+    if (k === "sched") return "預計 " + (L.schedule || "").replace("-", " 年 ").replace(/ 0(\d)$/, " $1") + " 月完工・主責 " + leadOf(L) + (L.dispatched ? "" : "・還沒派案");
     if (k === "next") return L.deferred ? "承辦延後：" + L.deferred.reason : "本區名額已滿，下個月優先";
     if (k === "done") {
       if (!L.doneBase) return "先前已改善・" + L.reports.praise + " 人說變好了";
@@ -528,6 +529,7 @@
   function setView(v) {
     S.view = v;
     if ($("govtoast")) $("govtoast").remove();
+    U.hideFixToast();
     document.querySelectorAll("#viewseg button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.view === v); });
     document.body.classList.toggle("gov", v === "gov");
     U.setScat(v === "gov" ? window.innerWidth > 820 : S.layer === "compare");

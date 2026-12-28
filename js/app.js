@@ -84,7 +84,7 @@
   /* Before/after: compare the last finished stage with the current one, per month (stages differ in length). */
   function compareStages(L) {
     var stages = L.timeline.filter(function (t) { return t.type === "stage"; });
-    if (stages.length < 2) return null;
+    if (stages.length < 2 || L.doneAt) return null;  // 剛完工還沒有改善後的資料，不下結論
     var prev = stages[stages.length - 2], cur = stages[stages.length - 1];
     var a = perMonth(prev.concern, prev.months), b = perMonth(L.reports.concern, cur.months);
     return { before: a, after: b, better: b <= a * 0.5 };
@@ -282,7 +282,7 @@
           (ROUTE[L.route] && ROUTE[L.route].tag ? '<i class="rtb">' + ROUTE[L.route].tag + "</i>" : "") +
           (L.trend.rising ? RISE_TAG : "") +
           (myReport(L.id) ? '<i class="mineb" title="你回報過">我</i>' : "") +
-          (STAGE_ICON[L.stage] && !L.improved ? '<i class="stb" title="' + L.stage + '">' + STAGE_ICON[L.stage] + "</i>" : "") + deadTag(L);
+          (STAGE_ICON[L.stage] && !L.improved ? '<i class="stb" title="' + L.stage + '">' + STAGE_ICON[L.stage] + "</i>" : "") + (L.doneAt && !myCheck(L) ? '<i class="fixb">剛修好</i>' : deadTag(L));
         label = L.name + "，回報 " + v + " 人（示意資料），" + careText(L) + (L.trend.rising ? "，最近變多" : "") + (L.real.a1_recent ? "，近三年死亡事故 " + L.real.a1_recent + " 件" : "");
       }
       if (S.layer !== "compare") { el.style.background = ""; el.style.borderColor = ""; }
@@ -532,6 +532,7 @@
       '<p class="lede">市民回報差點出事的路口，其他人可以按「我也遇過」。地圖把市民的經驗和真實事故放在一起看，找出還沒出事、但大家都覺得危險的地方。</p>' +
       '<div class="findbox"><p class="b-label">先找到你關心的路口</p><div class="findrow"><div class="search"><input id="q" type="search" autocomplete="off" placeholder="搜尋路名，例如：延平路" aria-label="搜尋路名"><ul class="qres" id="qres"></ul></div>' +
       '<button type="button" class="btn" id="nearp">📍 我附近</button></div><p class="note">或直接點地圖上的圓圈。第一次用？按右上角 <button type="button" class="qmark inline" id="helpinline" aria-label="使用說明">?</button> 一頁一頁看介紹。</p></div>' +
+      fixedSecHTML() +
       achCardHTML() +
       '<div class="sec"><div class="sec-h"><h3>三種路口</h3><span class="src">事故（真實）× 回報（示意）</span></div><div class="quadgrid">' +
       ["prevent", "priority", "calm"].map(function (k) {
@@ -574,13 +575,43 @@
       });
     });
     renderMarkers();
+    showFixToast();
+  }
+
+  /* ---------------- 剛修好：請市民回來檢查 ----------------
+     回報過的人跳提醒（正式版是 LINE 通知），其他人在首頁清單和地圖標記看得到。 */
+  function myCheck(L) { return myHistory().filter(function (h) { return h.loc === L.id && L.doneAt && h.date > L.doneAt && (h.mode === "praise" || h.mode === "concern"); })[0]; }
+  function iReportedBefore(L) { return myHistory().some(function (h) { return h.loc === L.id && h.mode === "concern" && h.date <= L.doneAt; }); }
+  function fixedSecHTML() {
+    var list = S.locs.filter(function (L) { return L.doneAt; }).sort(function (a, b) { return iReportedBefore(b) - iReportedBefore(a) || (a.doneAt < b.doneAt ? 1 : -1); });
+    if (!list.length) return "";
+    return '<div class="sec fixed"><div class="sec-h"><h3>🔧 剛修好，請你來看看（' + list.length + '）</h3><span class="badge mock">示意</span></div>' +
+      '<p class="note">真的變好了嗎？經過時投一票，說「變好了」或「還是要注意」都 +1 點，結果會傳回市府。</p><ol class="board">' + list.map(function (L) {
+        return '<li><button class="brow" data-id="' + L.id + '">' + careBadge(L, 24) + '<span class="nm">' + esc(L.name) + '<small class="note">' + (iReportedBefore(L) ? "<b>你回報過</b>・" : "") + "修了：" + esc(L.doneMonth ? L.doneMonth.text : "") + "</small></span>" +
+          (myCheck(L) ? '<span class="xtag ok">已檢查</span>' : '<span class="xtag">等你檢查</span>') + "</button></li>";
+      }).join("") + "</ol></div>";
+  }
+  var asked = {};  // 同一次完工只提醒一次
+  function hideFixToast() { if ($("fixtoast")) $("fixtoast").remove(); }
+  function showFixToast() {
+    hideFixToast();
+    if (S.practice || S.view === "gov") return;
+    var L = S.locs.filter(function (x) { return x.doneAt && asked[x.id] !== x.doneAt && iReportedBefore(x) && !myCheck(x); })[0];
+    if (!L) return;
+    var el = document.createElement("div"); el.id = "fixtoast"; el.className = "toast"; el.setAttribute("role", "status");
+    el.innerHTML = "<span>🔧 你回報過的 <b>" + esc(L.name) + "</b> 修好了，真的變好了嗎？<br><small>正式版會用 LINE 通知你</small></span>" +
+      '<button type="button" class="btn small" id="fix-later">稍後</button><button type="button" class="btn small primary" id="fix-go">去檢查</button>';
+    document.body.appendChild(el);
+    var close = function () { asked[L.id] = L.doneAt; hideFixToast(); };
+    $("fix-later").addEventListener("click", close);
+    $("fix-go").addEventListener("click", function () { close(); select(L.id, true); $("better").scrollIntoView({ block: "center" }); });
   }
 
   /* ---------------- 待探索路口 + 影響力 ----------------
      待探索＝回報還少（資訊不足）的路口。經過時按一下「還好／要注意」，幫地圖補上資料缺口。
      影響力只算「有用」的貢獻：被別人確認、送到市府、改善完成、回診確認；同一個路口只算一次。 */
   function exploreTargets() {
-    return S.locs.filter(function (L) { return L.care === "few" && !L.improved; })
+    return S.locs.filter(function (L) { return L.care === "few" && !L.improved && !L.doneAt; })
       .sort(function (a, b) { return b.real.acc_recent - a.real.acc_recent || (a.id < b.id ? -1 : 1); });  // 事故多但回報少的先看
   }
   function explored(L) { return myHistory().some(function (h) { return h.loc === L.id && (h.mode === "explore" || h.wasFew); }); }
@@ -596,7 +627,7 @@
     ["confirmed", 2, "你的回報有其他人也遇過（被確認）"],
     ["sent", 3, "路口送到市府處理"],
     ["fixed", 5, "路口改善完成"],
-    ["checked", 1, "改善後回來確認「變好了」"]
+    ["checked", 1, "改善後回來檢查（變好了或還是要注意）"]
   ];
   var TITLES = [[0, "路過的人"], [3, "路口觀察員"], [8, "街區守護者"], [15, "中壢守護者"]];
   function impactOf() {
@@ -610,7 +641,7 @@
       if (concern && L.reports.concern >= 2) got.confirmed += 1;
       if (concern && (["district", "fast", "next"].indexOf(L.route) >= 0 || L.dispatched)) got.sent += 1;
       if (concern && (L.improved || L.stage === "已改善" || hasUpdate(L))) got.fixed += 1;
-      if (hs.some(function (h) { return h.mode === "praise"; })) got.checked += 1;
+      if (hs.some(function (h) { return h.mode === "praise"; }) || myCheck(L)) got.checked += 1;
     });
     var pts = IMPACT_RULES.reduce(function (a, r) { return a + got[r[0]] * r[1]; }, 0);
     var title = TITLES.filter(function (t) { return pts >= t[0]; }).pop(), next = TITLES.filter(function (t) { return pts < t[0]; })[0];
@@ -654,7 +685,7 @@
       }).join("") + "</ol></div>";
   }
   function exploreCardHTML(L) {
-    if (L.care !== "few" || L.improved) return "";
+    if (L.care !== "few" || L.improved || L.doneAt) return "";
     var mine = myHistory().filter(function (h) { return h.loc === L.id && h.mode === "explore"; }).pop();
     if (mine) return '<div class="xcard done"><b>🔍 你探索過這裡</b><p>' + mmdd(mine.date) + " 你說「" + (mine.result === "ok" ? "還好" : "要注意") + "」，影響力 +1。謝謝你幫地圖補上資料！到首頁「🏅 我的成就」看你的稱號。</p></div>";
     return '<div class="xcard"><b>🔍 待探索：這裡回報還少</b><p>市府還不知道這個路口好不好走。你經過這裡嗎？覺得怎麼樣？</p>' +
@@ -759,23 +790,23 @@
     gov: [
       { t: "來練習一次承辦流程", b: "你會<b>自己動手</b>處理一個案件：看順序、確認權責、派案進 1999、局處退回、改派、登錄完工，再到市民端檢查。<br><b>這是練習模式</b>，結束後全部還原。",
         act: function () { if (!document.querySelector("#pin #track") && window.GovView) window.GovView.render(); practiceCase(); } },
-      { t: "1. 本月處理順序", b: "規則看得到：① 近三年有死亡事故 ② 急件 ③ 事故和回報排名的平均。只決定先後，不改變哪些案件進來。", el: q(".prio") },
-      { t: "2. 讀案件卡", b: "AI 把幾十筆回報濃縮成摘要，列出具體原因、回報人數（示意）和事故、死亡（真實）。", el: inCase(".case-ai") },
-      { t: "3. 確認權責單位", b: "AI 依對照表建議主責和協辦，可以換主責、加減單位。這次照 AI 建議就好。", el: inCase(".case-owners") },
-      { t: "4. 確認派案", b: "<b>點「確認派案」</b>，系統會在 1999 開一張案件。", do: true, el: inCase('[data-act="dispatch"]') },
+      { t: "1. 先看全貌：散布圖", b: "一個點就是一個路口。<b>左上</b>＝很多人說危險、事故還少；<b>右下</b>＝常出事、卻少人回報。先知道哪裡有落差，再往下看這個月先處理哪幾件。", act: function () { setScat(true); }, el: q("#scatcard") },
+      { t: "2. 本月處理順序", b: "規則看得到：① 近三年有死亡事故 ② 急件 ③ 事故和回報排名的平均。只決定先後，不改變哪些案件進來。", el: q(".prio") },
+      { t: "3. 讀案件卡", b: "AI 把幾十筆回報濃縮成摘要，列出具體原因、回報人數（示意）和事故、死亡（真實）。", el: inCase(".case-ai") },
+      { t: "4. 確認權責單位", b: "AI 依對照表建議主責和協辦，可以換主責、加減單位。這次照 AI 建議就好。", el: inCase(".case-owners") },
+      { t: "5. 確認派案", b: "<b>點「確認派案」</b>，系統會在 1999 開一張案件。", do: true, el: inCase('[data-act="dispatch"]') },
       { t: "已經進 1999 了", b: "這裡看得到 1999 案號，也可以展開看送進 1999 的資料（Open311 格式）。", el: inCase(".dispatch") },
-      { t: "5. 模擬局處退回", b: "局處<b>不用登入這裡</b>，會在原本的 1999 流程退回。Demo 沒有真的接 1999，所以由你模擬：<b>點「模擬：…從 1999 退回」</b>。", do: true, act: needDispatched, el: inCase('[data-act="return"]') },
-      { t: "6. 派案窗口：改派", b: "退回理由和建議單位傳回來了。看過之後<b>點「確認改派」</b>，案件會換到新的單位，不會再送回原本那個。", do: true, act: needReturned, el: inCase('[data-act="reassign"]') },
-      { t: "7. 更新處理進度", b: "<b>從選單換一個進度</b>（例如「現勘中」），市民那邊會同步看到。", act: function () { G.stage0 = practiceCase().stage; },
+      { t: "6. 模擬局處退回", b: "局處<b>不用登入這裡</b>，會在原本的 1999 流程退回。Demo 沒有真的接 1999，所以由你模擬：<b>點「模擬：…從 1999 退回」</b>。", do: true, act: needDispatched, el: inCase('[data-act="return"]') },
+      { t: "7. 派案窗口：改派", b: "退回理由和建議單位傳回來了。看過之後<b>點「確認改派」</b>，案件會換到新的單位，不會再送回原本那個。", do: true, act: needReturned, box: inCase(".dispatch"), el: inCase('[data-act="reassign"]') },
+      { t: "8. 更新處理進度", b: "<b>從選單換一個進度</b>（例如「現勘中」），市民那邊會同步看到。", act: function () { G.stage0 = practiceCase().stage; },
         until: function () { return practiceCase().stage !== G.stage0; }, el: function () { return inCase(".case-area form")() ? inCase(".case-area")() : inCase(".stg")(); } },
-      { t: "8. 散布圖找落差", b: "事故和回報落差大的路口一眼看出來，點一個點就會打開那個案件。", el: q("#scatcard") },
       { t: "9. 完工了：登錄完工", b: "假設已經修好了。<b>點「登錄完工」</b>。", do: true, el: inCase('[data-act="done"]') },
       { t: "寫修了什麼", b: "點一個建議，或自己寫一句（例如「變電箱遷移」），再按<b>最下面的「登錄完工」</b>。市民會看到這段文字。",
         act: needDoneForm, until: function () { return !!practiceCase().doneMonth; }, el: inCase(".case-area") },
       { t: "10. 案件去哪了？", b: "每按一次，案件就會換到對應的格子：剛剛這件已經跑到<b>「已完工」</b>。想找任何一件，點格子就看得到。", act: function () { needDone(); if (window.GovView) window.GovView.showTrack("done"); }, el: q("#track") },
       { t: "11. 換到市民端檢查", b: "市民看得到嗎？<b>點「市民端」</b>。", do: true, act: needDone, el: q('#viewseg [data-view="citizen"]') },
       { c: 1, t: "市民看到「已改善」", b: "同一個路口，進度已經變成「已改善」。", act: needCaseProfile, wait: 700, el: q(".sumcard") },
-      { c: 1, t: "12. 重新投票", b: "完工後才能按這兩個按鈕：真的變好，或還是要注意。<b>點「這裡變好了」</b>。", do: true, act: needCaseProfile, el: q("#better") },
+      { c: 1, t: "12. 重新投票", b: "回報過的人會收到 LINE 通知，請他回來檢查：真的變好，或還是要注意。<b>點「這裡變好了」</b>。", do: true, act: needCaseProfile, el: q("#better") },
       { c: 1, t: "選哪裡變好了", b: "選一個就完成。市民的檢查結果會回到市府端的「已完工」。", act: needPraiseChat, until: function () { return document.querySelector("#chat .done"); }, el: q("#phone") },
       { c: 1, t: "練習完成！", b: "你已經走完一輪：派案 → 退回改派 → 更新進度 → 完工 → 市民檢查。剛剛的操作都會還原，隨時按 ? 再練一次。" }
     ]
@@ -813,6 +844,7 @@
         if (t && (t === e.target || t.contains(e.target))) nextSoon(650);
       }, true);
     }
+    hideFixToast();
     if (!G.snap) practiceStart();
     el.hidden = false; runStep();
     clearInterval(G.timer);
@@ -877,7 +909,7 @@
   }
   /* 光圈框住目標，四周擋住別的操作（光圈裡可以點）；說明卡放在旁邊放得下的地方 */
   function place() {
-    var st = TOUR[G.set][G.i], t = st.el && st.el(), hole = $("t-hole"), tip = $("t-tip"), tap = $("t-tap");
+    var st = TOUR[G.set][G.i], btn = st.el && st.el(), t = (st.box && st.box()) || btn, hole = $("t-hole"), tip = $("t-tip"), tap = $("t-tap");
     var W = window.innerWidth, H = window.innerHeight, narrow = W <= 820, pad = 6;
     var r = t && t.getBoundingClientRect ? t.getBoundingClientRect() : null;
     if (r && (r.width === 0 || r.bottom < 0 || r.top > H)) r = null;
@@ -893,7 +925,8 @@
     bk[1].style.cssText = "left:0;top:" + (Y + Hd) + "px;width:" + W + "px;height:" + Math.max(0, H - Y - Hd) + "px";
     bk[2].style.cssText = "left:0;top:" + Y + "px;width:" + X + "px;height:" + Hd + "px";
     bk[3].style.cssText = "left:" + (X + Wd) + "px;top:" + Y + "px;width:" + Math.max(0, W - X - Wd) + "px;height:" + Hd + "px";
-    tap.style.cssText = r && st.do ? "left:" + (r.left + r.width / 2 - 12) + "px;top:" + (r.top + Math.min(r.height / 2, 40)) + "px;opacity:1" : "opacity:0";
+    var br = r && st.do && btn ? btn.getBoundingClientRect() : null;  // 光圈可以比按鈕大（box），手指仍指著按鈕
+    tap.style.cssText = br ? "left:" + (br.left + br.width / 2 - 12) + "px;top:" + (br.top + Math.min(br.height / 2, 40)) + "px;opacity:1" : "opacity:0";
     var tw = Math.min(360, W - 24), th = tip.offsetHeight || 220, L, T;
     if (narrow || !r) {
       L = (W - tw) / 2;
@@ -1085,7 +1118,7 @@
     L.timeline.forEach(function (t, i) { if (t.type === "update" && t.date === rp.date) k = i; });
     var prev = L.timeline[k - 1], next = null;
     for (var i = k + 1; i < L.timeline.length; i++) if (L.timeline[i].type === "stage") { next = L.timeline[i]; break; }
-    if (!prev || !next || !prev.top) return "";
+    if (!prev || !next || !prev.top || (next.current && L.doneAt)) return "";  // 剛完工先不比較
     var b0 = (prev.top.filter(function (x) { return x[0] === cat; })[0] || [cat, 0])[1];
     var a0 = next.current ? (L.reports.categories[cat] || 0) : ((next.top || []).filter(function (x) { return x[0] === cat; })[0] || [cat, 0])[1];
     var b = perMonth(b0, prev.months), a = perMonth(a0, next.months);
@@ -1141,6 +1174,7 @@
       cell(L.reports.concern, "人回報要注意", mock) +
       cell(esc(progressLabel(L)), "市府處理進度", mock) +
       '</div><p class="sumtxt">' + esc(plainVerdict(L)) + "</p>" +
+      (L.doneAt ? '<p class="sumcmp">🔧 剛完工' + (L.doneMonth ? "：" + esc(L.doneMonth.text) : "") + "。" + (myCheck(L) ? "謝謝你回來檢查，結果已傳回市府。" : "真的變好了嗎？<b>請你在下面投一票</b>。") + "</p>" : "") +
       (L.route === "next" && !L.deferred && L.route_reason ? '<p class="sumwhy">⏳ ' + esc(L.route_reason) + "</p>" : "") +
       (function () { var c = compareStages(L); return c ? '<p class="sumcmp ' + (c.better ? "good" : "same") + '">改善前每月約 <b>' + c.before + "</b> 人回報 → 改善後 <b>" + c.after + "</b> 人" + (c.better ? "：明顯減少" : "：沒有明顯減少，建議再次現勘") + "</p>" : ""; })() + "</div>";
   }
@@ -1359,10 +1393,10 @@
       if (!fromPick) R.me(L.name);
       pulse(L.id);
       var n = R.ctx.mode === "praise" ? L.reports.praise : L.reports.concern;
-      var mine = myOpenReport(L, R.ctx.mode);
+      var mine = L.doneAt ? myCheck(L) : myOpenReport(L, R.ctx.mode);  // 完工後的檢查一人一票，兩個按鈕只能選一個
       if (mine && !R.ctx.update) {
         R.bot("你在 <b>" + mmdd(mine.date) + "</b> 回報過這個路口了：" + esc(myLine(mine)) + "。<br>目前進度：<b>" + esc(progressLabel(L)) + "</b>。<b>一人一次</b>，同一個路口只計一次。");
-        var opts = R.ctx.mode === "praise" ? ["看這個路口", "回報別的路口", "關閉"] : ["補充新的狀況", "看這個路口", "回報別的路口", "關閉"];
+        var opts = R.ctx.mode === "praise" || mine.mode === "praise" ? ["看這個路口", "回報別的路口", "關閉"] : ["補充新的狀況", "看這個路口", "回報別的路口", "關閉"];
         R.opts(opts, function (t) {
           if (t === "看這個路口") { R.close(); select(L.id, true); }
           else if (t === "回報別的路口") { R.ctx.loc = null; R.stepWhere(); }
@@ -1563,6 +1597,6 @@
   window.DemoApp = { state: S, select: select, setLayer: setLayer, report: R, mapStyle: mapStyle,
     util: { canPraise: canPraise, progressLabel: progressLabel, esc: esc, summaryOf: summaryOf, careBadge: careBadge, ownerOf: ownerOf, hasUpdate: hasUpdate, perMonth: perMonth,
             renderMarkers: renderMarkers, renderOverview: renderOverview, openGuide: openGuide, tourState: function () { return { i: G.i, set: G.set, st: TOUR[G.set][G.i], open: $("guide") && !$("guide").hidden }; }, refresh: refresh, pulse: pulse, careText: careText,
-            risingOf: risingOf, trendNumbers: trendNumbers, RISE_TAG: RISE_TAG, ranks: ranks, setScat: setScat, deadTag: deadTag } };
+            risingOf: risingOf, trendNumbers: trendNumbers, RISE_TAG: RISE_TAG, ranks: ranks, setScat: setScat, hideFixToast: hideFixToast, deadTag: deadTag } };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();
