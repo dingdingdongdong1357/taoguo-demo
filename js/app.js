@@ -10,14 +10,14 @@
   var PRAISE_OPTS = ["標線變清楚", "號誌時間變長", "人行空間變好", "違停變少", "其他"];
   var COLORS = ["#C46A00", "#1D5C8A", "#2B7A57", "#B23F2C", "#7B4E9E", "#E2B11B"];
   var QUAD = {
-    priority: { name: "危險", short: "危險", v: "--q-priority", desc: "事故多：事故資料已經看得到，市府用熱點方法在處理。" },
-    prevent: { name: "潛在危險", short: "潛在", v: "--q-prevent", desc: "事故還不多，但很多人覺得危險：市府看不到的盲點，要提早預防。這是本提案最想找出來的地方。" },
-    calm: { name: "相對安全", short: "安全", v: "--q-calm", desc: "事故少，覺得危險的人也少：目前沒有訊號，繼續收集回報。" }
+    priority: { name: "危險", short: "危險", v: "--q-priority", desc: "事故多，市府已經看得到。" },
+    prevent: { name: "潛在危險", short: "潛在", v: "--q-prevent", desc: "事故還不多，但很多人覺得危險。市府還看不到，要提早預防。" },
+    calm: { name: "相對安全", short: "安全", v: "--q-calm", desc: "事故少，覺得危險的人也少。" }
   };
   var CARE_TEXT = { many: "很多人關心這裡", some: "有人關心這裡", few: "回報還少：資訊不足，不代表安全" };
   var ROUTE = {
     district: { name: "各區排行", tag: "", desc: function () { return "每個行政區自己的前 " + S.meta.district_quota + " 名，每區名額一樣"; } },
-    fast: { name: "急件", tag: "急", desc: function () { return "回報人數還少，但有急迫訊號：最近突然變多、有人曾經擦撞並附照片，或里長、學校代表回報（每區每月最多 1 件）"; } }
+    fast: { name: "急件", tag: "急", desc: function () { return "人數還少，但最近突然變多，或有人擦撞並附照片（每區每月最多 1 件）"; } }
   };
   function careText(L) { return L.improved ? "多數人說這裡變好了" : CARE_TEXT[L.care]; }
   function careBadge(L, size) {
@@ -117,7 +117,7 @@
     return '<div class="trend" role="img" aria-label="每月回報人數，最近 ' + w + ' 個月每月約 ' + n.recent + ' 人，之前每月約 ' + n.before + ' 人">' + bars + "</div>" +
       '<div class="trend-ax"><span>' + ymAdd(L.trend.start, 0) + "</span><span>最近 " + w + " 個月</span></div>" +
       (L.trend.rising
-        ? '<p class="cmp rise">' + RISE_TAG + "最近 " + w + " 個月每月約 <b>" + n.recent + "</b> 人回報，之前每月約 <b>" + n.before + "</b> 人：<b>最近變多</b>。回報總數還不多，排行不一定排得到，但這裡可能正在變危險（例如附近新開店家、施工改道、新設施擋住視線）。這種路口會列為<b>急件</b>直接送市府（每區每月最多 1 件）。</p>"
+        ? '<p class="cmp rise">' + RISE_TAG + "最近 " + w + " 個月每月約 <b>" + n.recent + "</b> 人回報，之前每月約 <b>" + n.before + "</b> 人：<b>最近變多</b>。這種路口會列為<b>急件</b>送市府（每區每月最多 1 件）。</p>"
         : '<p class="note">最近 ' + w + " 個月每月約 " + n.recent + " 人，之前每月約 " + n.before + " 人。最近 " + w + " 個月的平均達到之前的 " + S.meta.rising.ratio + " 倍、且至少 " + S.meta.rising.min + " 人，就會標示「最近變多」。</p>");
   }
   function refresh(L) {
@@ -374,15 +374,15 @@
       var p = ranks()[L.id], d = p.y - p.x;
       note = "<b>" + esc(L.name) + "</b>：事故排第 " + p.x + "、回報排第 " + p.y + "。" +
         (d > GAP ? "回報明顯比事故多，市民先感覺到危險。" : d < -GAP ? "事故明顯比回報多，要問為什麼沒人回報。" : "兩邊差不多一致。");
-    } else note = "每個點是一個路口，兩軸是排名（0＝最少，100＝最多）。兩邊一致就落在斜線上，離斜線越遠落差越大；紅框＝有死亡事故。點一下看路口。";
+    } else note = "每個點是一個路口，兩軸是排名（0–100）。左上＝回報多、事故少；右下＝事故多、回報少；紅框＝有死亡事故。點一下看路口。";
     body.innerHTML = scatterSVG(S.sel) + '<p class="scatnote">' + note + "</p>";
     bindScatter(body);
   }
   function scatterHTML(selId) {
     if (selId) {
       var p = ranks()[selId], d = p.y - p.x;
-      return '<p class="note">在散布圖上（切到「兩者對照」會打開）：事故排第 <b>' + p.x + "</b>、回報排第 <b>" + p.y + "</b>（0＝最少，100＝最多）。" +
-        (d > GAP ? "回報明顯比事故多：市民先感覺到危險。" : d < -GAP ? "事故明顯比回報多：要問為什麼沒人回報（例如車多但少人走路）。" : "兩邊差不多一致。") + "</p>";
+      return '<p class="note">在散布圖上：事故排第 <b>' + p.x + "</b>、回報排第 <b>" + p.y + "</b>（0＝最少，100＝最多）。" +
+        (d > GAP ? "回報明顯比事故多，市民先感覺到危險。" : d < -GAP ? "事故明顯比回報多，要問為什麼沒人回報。" : "兩邊差不多一致。") + "</p>";
     }
     var R0 = ranks(), gaps = S.locs.map(function (L) { return { L: L, d: R0[L.id].y - R0[L.id].x }; });
     var list = function (arr, txt) {
@@ -390,7 +390,7 @@
         return '<li><button class="brow" data-id="' + g.L.id + '">' + careBadge(g.L, 24) + '<span class="nm">' + esc(g.L.name) + '</span><span class="mono v">差 ' + Math.abs(g.d) + "</span></button></li>";
       }).join("") + "</ol>" : "";
     };
-    return '<div class="scatwrap"><p class="note">地圖右上角的<b>散布圖</b>把所有路口放在一起比：事故和回報一致的落在斜線上。落差最大的是：</p>' +
+    return '<div class="scatwrap"><p class="note">事故和回報落差最大的路口（見地圖上的<b>散布圖</b>）：</p>' +
       list(gaps.filter(function (g) { return g.d > GAP; }).sort(function (a, b) { return b.d - a.d; }), "回報多、事故少") +
       list(gaps.filter(function (g) { return g.d < -GAP; }).sort(function (a, b) { return a.d - b.d; }), "事故多、回報少") + "</div>";
   }
@@ -487,7 +487,7 @@
           '<span class="accbar"><i style="width:' + Math.round(L.real.acc_recent / accMax * 100) + '%"></i></span>' +
           '<span class="sub">' + (L.care === "few" && !L.improved && !explored(L) ? '<span class="xtag">待探索</span> ' : "") + QUAD[L.quadrant].name + "・事故 " + L.real.acc_recent + " 件" + (typesOf(L) && typesOf(L).vehicles["行人"] ? "・撞到行人 " + typesOf(L).vehicles["行人"] + " 件" : "") + "・回報 " + L.reports.concern + ' 人</span></span><span class="mono v">' + Math.round(x.d / 10) * 10 + " m</span></button></li>";
       }).join("") + "</ol>" : '<p class="note">這個範圍內沒有 Demo 的路口，試試把範圍放大。</p>') + "</div>" +
-      '<p class="note">事故＝路口 35 公尺內的 A1、A2 事故（桃園市政府開放資料）；回報為示意資料。定位只用來畫範圍，不會記錄或上傳。</p>';
+      '<p class="note">事故＝路口 35 公尺內的 A1、A2 事故（桃園市政府開放資料）；回報為示意資料。定位不會記錄或上傳。</p>';
     $("pin").innerHTML = html;
     $("back").addEventListener("click", function () { renderOverview(); fitAll(true); });
     $("pin").querySelectorAll(".nearseg button").forEach(function (b) { b.addEventListener("click", function () { S.near.r = +b.dataset.r; renderNearby(); drawNearby(); }); });
@@ -529,9 +529,9 @@
     ].filter(Boolean);
     var html = '<p class="eyebrow">DEMO ・ 中壢火車站周邊</p>' +
       '<h1 class="ptitle">哪裡讓人「差一點」出事？</h1>' +
-      '<p class="lede">市民回報差點出事的路口，其他人可以按「我也遇過」。地圖把市民的經驗和真實事故放在一起看，找出還沒出事、但大家都覺得危險的地方。</p>' +
+      '<p class="lede">把市民的回報和真實事故放在一起看，找出還沒出事、但大家都覺得危險的路口。</p>' +
       '<div class="findbox"><p class="b-label">先找到你關心的路口</p><div class="findrow"><div class="search"><input id="q" type="search" autocomplete="off" placeholder="搜尋路名，例如：延平路" aria-label="搜尋路名"><ul class="qres" id="qres"></ul></div>' +
-      '<button type="button" class="btn" id="nearp">📍 我附近</button></div><p class="note">或直接點地圖上的圓圈。第一次用？按右上角 <button type="button" class="qmark inline" id="helpinline" aria-label="使用說明">?</button> 一頁一頁看介紹。</p></div>' +
+      '<button type="button" class="btn" id="nearp">📍 我附近</button></div><p class="note">也可以直接點地圖。第一次用？按 <button type="button" class="qmark inline" id="helpinline" aria-label="使用說明">?</button> 練習一次。</p></div>' +
       fixedSecHTML() +
       achCardHTML() +
       '<div class="sec"><div class="sec-h"><h3>三種路口</h3><span class="src">事故（真實）× 回報（示意）</span></div><div class="quadgrid">' +
@@ -544,7 +544,7 @@
       picks.map(function (L) {
         return '<button class="pick" data-id="' + L.id + '">' + careBadge(L, 30) + '<span><span class="nm">' + esc(L.name) + '</span><br><span class="sub">' + QUAD[L.quadrant].name + "・回報 " + L.reports.concern + " 人・近三年事故 " + L.real.acc_recent + " 件</span></span></button>";
       }).join("") + "</div></div>" +
-      '<details class="deep" id="deep"' + (S.deepOpen ? " open" : "") + '><summary>深入看看：整區數字、落差最大的路口、最近變多、各區排行</summary>' +
+      '<details class="deep" id="deep"' + (S.deepOpen ? " open" : "") + '><summary>深入看看：整區數字、最近變多、各區排行</summary>' +
       '<div class="stats">' +
       '<div class="stat"><b>' + fmt(S.meta.accidents_recent) + '</b><span>近三年事故<br><span class="badge real">真實</span></span></div>' +
       '<div class="stat"><b>' + fmt(S.meta.a1_recent) + '</b><span>其中死亡事故<br><span class="badge real">真實</span></span></div>' +
@@ -552,7 +552,7 @@
       risingHTML() +
       boardHTML() +
       scatterHTML(null) + '</details>' +
-      '<div class="sec"><p class="note"><b>資料說明</b>　事故：' + esc(S.meta.sources.accidents) + "。回報、留言、處理進度與權責單位皆為示意資料，用來展示系統運作方式。道路：" + esc(S.meta.sources.roads) + "。</p></div>";
+      '<div class="sec"><p class="note"><b>資料說明</b>　事故：' + esc(S.meta.sources.accidents) + "。回報、留言、處理進度與權責單位皆為示意資料。道路：" + esc(S.meta.sources.roads) + "。</p></div>";
     $("pin").innerHTML = html;
     $("pin").querySelectorAll(".pick, .brow").forEach(function (b) { b.addEventListener("click", function () { select(b.dataset.id, true); }); });
     $("q").addEventListener("input", function () {
@@ -586,7 +586,7 @@
     var list = S.locs.filter(function (L) { return L.doneAt; }).sort(function (a, b) { return iReportedBefore(b) - iReportedBefore(a) || (a.doneAt < b.doneAt ? 1 : -1); });
     if (!list.length) return "";
     return '<div class="sec fixed"><div class="sec-h"><h3>🔧 剛修好，請你來看看（' + list.length + '）</h3><span class="badge mock">示意</span></div>' +
-      '<p class="note">真的變好了嗎？經過時投一票，說「變好了」或「還是要注意」都 +1 點，結果會傳回市府。</p><ol class="board">' + list.map(function (L) {
+      '<p class="note">真的變好了嗎？經過時投一票（+1 點），結果會傳回市府。</p><ol class="board">' + list.map(function (L) {
         return '<li><button class="brow" data-id="' + L.id + '">' + careBadge(L, 24) + '<span class="nm">' + esc(L.name) + '<small class="note">' + (iReportedBefore(L) ? "<b>你回報過</b>・" : "") + "修了：" + esc(L.doneMonth ? L.doneMonth.text : "") + "</small></span>" +
           (myCheck(L) ? '<span class="xtag ok">已檢查</span>' : '<span class="xtag">等你檢查</span>') + "</button></li>";
       }).join("") + "</ol></div>";
@@ -671,13 +671,13 @@
         var L = S.byId[h.loc];
         return '<li><button class="brow mrow" data-id="' + L.id + '">' + careBadge(L, 24) + '<span class="nm">' + esc(L.name) + '<small class="note">' + mmdd(h.date) + " " + esc(myLine(h)) + (h.updates ? "・補充 " + h.updates + " 次" : "") + "</small>" + chainHTML(L, h) + "</span></button></li>";
       }).join("") + "</ol>" +
-      '<p class="note">只算有用的貢獻：同一個路口只算一次，亂報不會加分。市府處理有進度時，會在這裡和 LINE 通知你。</p></div>';
+      '<p class="note">市府處理有進度時，會顯示在這裡；正式版也會用 LINE 通知你。</p></div>';
   }
   function exploreSecHTML() {
     var list = exploreTargets(), done = list.filter(explored).length;
     if (!list.length) return "";
     return '<div class="sec explore"><div class="sec-h"><h3>🔍 待探索路口（' + list.length + '）</h3><span class="badge mock">示意</span></div>' +
-      '<p class="note">這些路口回報還少，市府不知道那裡好不好走。經過時幫忙看一眼，按一下「還好」或「要注意」就完成探索。事故多的排前面，最值得去看。</p>' +
+      '<p class="note">經過時按一下「還好」或「要注意」就完成探索。事故多的排前面。</p>' +
       '<div class="xprog"><span style="width:' + Math.round(done / list.length * 100) + '%"></span></div><p class="note">你已探索 <b>' + done + "</b> / " + list.length + " 個</p>" +
       '<ol class="board">' + list.slice(0, 5).map(function (L) {
         return '<li><button class="brow" data-id="' + L.id + '">' + careBadge(L, 24) + '<span class="nm">' + esc(L.name) + deadTag(L) + '<small class="note">近三年事故 ' + L.real.acc_recent + " 件・回報 " + L.reports.concern + " 人</small></span>" +
@@ -687,8 +687,8 @@
   function exploreCardHTML(L) {
     if (L.care !== "few" || L.improved || L.doneAt) return "";
     var mine = myHistory().filter(function (h) { return h.loc === L.id && h.mode === "explore"; }).pop();
-    if (mine) return '<div class="xcard done"><b>🔍 你探索過這裡</b><p>' + mmdd(mine.date) + " 你說「" + (mine.result === "ok" ? "還好" : "要注意") + "」，影響力 +1。謝謝你幫地圖補上資料！到首頁「🏅 我的成就」看你的稱號。</p></div>";
-    return '<div class="xcard"><b>🔍 待探索：這裡回報還少</b><p>市府還不知道這個路口好不好走。你經過這裡嗎？覺得怎麼樣？</p>' +
+    if (mine) return '<div class="xcard done"><b>🔍 你探索過這裡</b><p>' + mmdd(mine.date) + " 你說「" + (mine.result === "ok" ? "還好" : "要注意") + "」，影響力 +1。</p></div>";
+    return '<div class="xcard"><b>🔍 待探索：這裡回報還少</b><p>你經過這裡嗎？覺得怎麼樣？</p>' +
       '<div class="actions"><button class="btn" id="x-ok">還好，沒問題</button><button class="btn primary" id="x-warn">要注意</button></div>' +
       '<p class="note">正式版要在路口 100 公尺內（手機定位）才能探索，每個路口一次。</p></div>';
   }
@@ -697,22 +697,22 @@
     "路過的人": "剛開始。回報或探索一個路口就能累積點數。",
     "路口觀察員": "開始幫地圖補資料，你的回報有人確認。",
     "街區守護者": "你關心的路口送到市府，或已經改善。",
-    "中壢守護者": "長期守護一個地區，回報、探索、回診都有做到。"
+    "中壢守護者": "回報、探索、回診都做到了。"
   };
   function achCardHTML() {
     var im = impactOf();
     var b = myBadge(im), n = BADGES.filter(function (x) { return x.ok(im); }).length;
     return '<button class="achcard" id="achopen" type="button"><span class="ach-ic">' + badgeSVG(b, 44) + '</span><span class="ach-tx"><b>我的成就：' + im.pts + " 點・頭銜「" + esc(b.name) + "」</b>" +
-      "<small>徽章 " + n + " / " + BADGES.length + "・" + (im.next ? "再 " + (im.next[0] - im.pts) + " 點升級・" : "") + "看徽章圖鑑與計點規則 →</small></span></button>";
+      "<small>徽章 " + n + " / " + BADGES.length + "・" + (im.next ? "再 " + (im.next[0] - im.pts) + " 點升級・" : "") + "看徽章與計點規則 →</small></span></button>";
   }
   function renderAchievements() {
     S.sel = null;
     var im = impactOf();
     var html = '<button class="back" id="back">← 回到全部路口</button>' +
       playerCardHTML(im) +
-      '<p class="lede">點數只算「有用」的貢獻：你的回報被別人確認、送到市府、真的改善，或你幫忙探索資訊不足的路口。亂報、重複報不會加分。</p>' +
+      '<p class="lede">回報被別人確認、送到市府、真的改善，或探索資訊不足的路口，才有點數。</p>' +
       '<div class="sec"><div class="sec-h"><h3>徽章圖鑑（' + BADGES.filter(function (x) { return x.ok(im); }).length + " / " + BADGES.length + '）</h3><span class="badge mock">示意</span></div>' +
-      '<p class="note">解鎖的徽章可以戴上當頭銜，你的留言和回報旁邊都會顯示。</p>' + badgeGridHTML(im) + "</div>" +
+      '<p class="note">解鎖的徽章可以當頭銜，顯示在留言旁。</p>' + badgeGridHTML(im) + "</div>" +
       '<div class="sec"><div class="sec-h"><h3>怎麼得到點數</h3></div><table class="rules"><tr><th>做了什麼</th><th>點數</th><th>你目前</th></tr>' +
       IMPACT_RULES.map(function (r) { return "<tr" + (im.got[r[0]] ? ' class="on"' : "") + "><td>" + esc(r[2]) + '</td><td class="mono">+' + r[1] + '</td><td class="mono">' + im.got[r[0]] + " 次</td></tr>"; }).join("") +
       "</table></div>" +
@@ -721,7 +721,7 @@
       "<li>只按「回報」不給分，要有其他人也遇過、送到市府或改善完成才給。</li>" +
       "<li>探索要人在路口 100 公尺內（正式版用手機定位確認）。</li>" +
       "<li>承辦可以標記不實回報，被標記的回報不計分。</li></ul></div>" +
-      '<div class="sec"><div class="sec-h"><h3>和鄰里一起玩</h3></div><p class="note">正式版會公布各里的探索數和改善後確認數，比的是「里」不是個人，里長可以辦「路口探索日」帶大家一起走。實體獎勵會再和市府、里辦公處合作。</p></div>' +
+      '<div class="sec"><div class="sec-h"><h3>和鄰里一起玩</h3></div><p class="note">正式版會公布各里的探索數，比里不比個人。</p></div>' +
       (myHistory().length ? impactHTML() : '<div class="sec"><p class="note">你還沒有回報或探索。可以先從首頁的「🔍 待探索路口」開始。</p></div>');
     $("pin").innerHTML = html;
     $("back").addEventListener("click", function () { renderOverview(); });
@@ -754,10 +754,23 @@
     }
     return S.byId[G.caseId];
   }
+  /* 市府端「點圓圈」用的路口：不在本月名單、潛在危險的優先 */
+  function quietSample() {
+    var ls = S.locs.filter(function (L) { return !$("case-" + L.id) && !L.improved; });
+    return ls.filter(function (L) { return L.quadrant === "prevent"; })[0] || ls[0] || SAMPLE();
+  }
+  function needQuick() { if (!$("quick") && window.GovView) window.GovView.focus(quietSample().id); }
   function firstCase() { return $("case-" + practiceCase().id); }
   function clickCase(sel) { var b = inCase(sel)(); if (b) b.click(); }
   function needDispatched() { if (!practiceCase().dispatched) clickCase('[data-act="dispatch"]'); }
   function needReturned() { if (practiceCase().returned) return; needDispatched(); clickCase('[data-act="return"]'); }
+  function needSched() {
+    var L = practiceCase(); if (L.schedule || L.doneMonth) return;
+    var d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + 3);
+    L.stage = "已排程"; L.schedule = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+    renderMarkers(); if (window.GovView) window.GovView.render();
+  }
+  function needSchedProfile() { needSched(); toCitizen(); var L = practiceCase(); if (S.sel !== L.id || !document.querySelector(".minenote.prog")) select(L.id, true); }
   function needDoneForm() { if (!practiceCase().doneMonth && !inCase('[id^="c-text-"]')()) clickCase('[data-act="done"]'); }
   function needDone() { var L = practiceCase(); if (!L.doneMonth && window.GovView) window.GovView.complete(L, "改善路口視線", L.owners[0]); }
   function needCaseProfile() { needDone(); toCitizen(); var L = practiceCase(); if (S.sel !== L.id || !document.querySelector("#better")) select(L.id, true); }
@@ -766,49 +779,59 @@
   /* 步驟：do＝要使用者點 el；until＝要等到畫面出現某個狀態（例如回報完成）；沒有 do/until 就是說明，按「下一步」 */
   var TOUR = {
     citizen: [
-      { t: "來練習一次吧！", b: "接下來你會<b>自己動手</b>：找路口、回報、探索、收集徽章。<br><b>這是練習模式</b>，做的事都不會真的送出，結束後會還原。",
+      { t: "來練習一次吧！", b: "接下來你會<b>自己動手</b>：找路口、回報、探索、收集徽章。<br><b>這是練習模式</b>，結束後會還原。",
         act: function () { toCitizen(); setLayer("reports"); renderOverview(); fitAll(true); } },
       { t: "看懂地圖", b: "一個圓圈＝一個路口，數字和大小＝回報人數。紅色「亡 1」是近三年死亡事故件數。", el: q("#legend") },
       { t: "點這個圓圈", b: "這是「潛在危險」的路口：事故還不多，但很多人覺得危險。<b>點它</b>打開小檔案。", do: true,
         el: function () { var L = SAMPLE(); return S.markers[L.id] && S.markers[L.id].el; },
         act: function () { var L = SAMPLE(); S.map.easeTo({ center: [L.lon, L.lat], zoom: 15.6, duration: 600 }); }, wait: 750 },
-      { act: needProfile, t: "摘要卡：一眼看懂", b: "近三年事故、死亡、多少人回報、市府處理到哪，還有一句白話結論。", el: q(".sumcard") },
+      { act: needProfile, t: "摘要卡", b: "近三年事故、死亡、多少人回報、市府處理到哪，都在這裡。", el: q(".sumcard") },
       { t: "你也遇過？點「我也遇過」", b: "點這個按鈕，會打開回報小幫手。", do: true, el: q("#metoo"), act: needProfile, wait: 700 },
-      { act: needChat, t: "在對話裡點選", b: "照小幫手的問題<b>一路點下去</b>，全部用點的，不用打字。完成後會自動到下一步。", until: function () { return document.querySelector("#chat .done"); }, el: q("#phone") },
-      { t: "你是第幾位", b: "送出後會告訴你「你是第幾位」，知道不是只有你這樣覺得。（練習模式，不會真的算進去）", el: q("#chat .done") },
+      { act: needChat, t: "在對話裡點選", b: "照小幫手的問題<b>一路點下去</b>，不用打字。", until: function () { return document.querySelector("#chat .done"); }, el: q("#phone") },
+      { t: "你是第幾位", b: "送出後會告訴你，你是第幾個回報這裡的人。", el: q("#chat .done") },
       { t: "關掉小幫手", b: "點右上角的 ×。", do: true, el: q("#phone-x") },
-      { t: "🔍 去探索一個路口", b: "虛線路口回報還少，市府不知道那裡好不好走。<b>點清單裡的第一個</b>。", do: true,
+      { t: "🔍 去探索一個路口", b: "虛線＝回報還少。<b>點清單裡的第一個</b>。", do: true,
         el: q(".sec.explore .brow"), act: function () { if (!$("phone").hidden) R.close(); renderOverview(); fitAll(true); } },
       { act: needExploreCard, wait: 700, t: "告訴我們這裡怎麼樣", b: "假裝你剛經過這裡，<b>點「還好，沒問題」</b>就完成探索。", do: true, el: q("#x-ok") },
       { t: "回到首頁", b: "點「← 回到全部路口」。", do: true, el: q("#back") },
       { act: needOverview, t: "看你的成就", b: "剛剛的探索讓你得到點數，還解鎖了徽章。<b>點這張卡</b>。", do: true, el: q("#achopen") },
-      { act: needAch, t: "戴上新頭銜", b: "解鎖的徽章可以當頭銜，留言旁大家都看得到。<b>點「戴上這個頭銜」</b>。", do: true, el: q("[data-eq]") },
+      { act: needAch, t: "戴上新頭銜", b: "解鎖的徽章可以當頭銜，顯示在留言旁。<b>點「戴上這個頭銜」</b>。", do: true, el: q("[data-eq]") },
       { t: "進階：切到「兩者對照」", b: "最後看事故和回報有沒有落差。<b>點「兩者對照」</b>。", do: true, el: q('[data-layer="compare"]'), act: function () { renderOverview(); } },
       { t: "讀散布圖", b: "每個點是一個路口：<b>左上</b>＝大家覺得危險但還沒出事，<b>右下</b>＝常出事卻少人回報。<b>點左上的任一個點</b>試試。", do: true, el: q("#scatcard .scatter") },
-      { t: "練習完成！", b: "你已經走完一次：找路口 → 回報 → 探索 → 收集徽章 → 讀散布圖。<br>剛剛的操作都會還原。隨時按右上角 ? 可以再練習一次。" }
+      { t: "練習完成！", b: "你已經走完一次：找路口 → 回報 → 探索 → 收集徽章 → 讀散布圖。<br>隨時按右上角 ? 可以再練習一次。" }
     ],
     gov: [
-      { t: "來練習一次承辦流程", b: "你會<b>自己動手</b>處理一個案件：看順序、確認權責、派案進 1999、局處退回、改派、登錄完工，再到市民端檢查。<br><b>這是練習模式</b>，結束後全部還原。",
+      { t: "來練習一次承辦流程", b: "你會<b>自己動手</b>處理一個案件：看順序、確認權責、派案進 1999、局處退回、改派、排程、登錄完工，再到市民端檢查。<br><b>這是練習模式</b>，結束後全部還原。",
         act: function () { if (!document.querySelector("#pin #track") && window.GovView) window.GovView.render(); practiceCase(); } },
-      { t: "1. 先看全貌：散布圖", b: "一個點就是一個路口。<b>左上</b>＝很多人說危險、事故還少；<b>右下</b>＝常出事、卻少人回報。先知道哪裡有落差，再往下看這個月先處理哪幾件。", act: function () { setScat(true); }, el: q("#scatcard") },
-      { t: "2. 本月處理順序", b: "規則看得到：① 近三年有死亡事故 ② 急件 ③ 事故和回報排名的平均。只決定先後，不改變哪些案件進來。", el: q(".prio") },
-      { t: "3. 讀案件卡", b: "AI 把幾十筆回報濃縮成摘要，列出具體原因、回報人數（示意）和事故、死亡（真實）。", el: inCase(".case-ai") },
+      { t: "看懂地圖", b: "一個圓圈＝一個路口，數字和大小＝回報人數。紅色「亡 1」是近三年死亡事故件數。", act: function () { setLayer("reports"); fitAll(true); }, el: q("#legend") },
+      { t: "三種看法", b: "<b>市民回報</b>：哪裡讓人害怕。<b>真實事故</b>：哪裡常出事。<b>兩者對照</b>：找出還沒出事、但很多人覺得危險的路口。", el: function () { var b = document.querySelector("[data-layer]"); return b && b.parentNode; } },
+      { t: "點這個圓圈", b: "這個路口沒進本月名單，承辦也可以自己點開來看。<b>點它</b>。", do: true,
+        el: function () { var L = quietSample(); return S.markers[L.id] && S.markers[L.id].el; },
+        act: function () { var L = quietSample(); S.map.easeTo({ center: [L.lon, L.lat], zoom: 15.6, duration: 600 }); }, wait: 750 },
+      { t: "路口摘要", b: "回報、事故、AI 摘要都在這裡。覺得要處理，就按「主動列入本月案件」。", act: needQuick, el: q("#quick") },
+      { t: "1. 先看全貌：散布圖", b: "一個點就是一個路口。<b>左上</b>＝很多人說危險、事故還少；<b>右下</b>＝常出事、卻少人回報。", act: function () { var k = $("quick"); if (k) k.remove(); fitAll(true); setScat(true); }, el: q("#scatcard") },
+      { t: "2. 本月處理順序", b: "① 近三年有死亡事故 ② 急件 ③ 事故和回報排名的平均。只決定先後，不改變哪些案件進來。", el: q(".prio") },
+      { t: "3. 讀案件卡", b: "AI 把幾十筆回報濃縮成摘要，列出原因和人數。", el: inCase(".case-ai") },
       { t: "4. 確認權責單位", b: "AI 依對照表建議主責和協辦，可以換主責、加減單位。這次照 AI 建議就好。", el: inCase(".case-owners") },
       { t: "5. 確認派案", b: "<b>點「確認派案」</b>，系統會在 1999 開一張案件。", do: true, el: inCase('[data-act="dispatch"]') },
-      { t: "已經進 1999 了", b: "這裡看得到 1999 案號，也可以展開看送進 1999 的資料（Open311 格式）。", el: inCase(".dispatch") },
+      { t: "已經進 1999 了", b: "這裡看得到 1999 案號和送出的資料。", el: inCase(".dispatch") },
       { t: "6. 模擬局處退回", b: "局處<b>不用登入這裡</b>，會在原本的 1999 流程退回。Demo 沒有真的接 1999，所以由你模擬：<b>點「模擬：…從 1999 退回」</b>。", do: true, act: needDispatched, el: inCase('[data-act="return"]') },
-      { t: "7. 派案窗口：改派", b: "退回理由和建議單位傳回來了。看過之後<b>點「確認改派」</b>，案件會換到新的單位，不會再送回原本那個。", do: true, act: needReturned, box: inCase(".dispatch"), el: inCase('[data-act="reassign"]') },
-      { t: "8. 更新處理進度", b: "<b>從選單換一個進度</b>（例如「現勘中」），市民那邊會同步看到。", act: function () { G.stage0 = practiceCase().stage; },
-        until: function () { return practiceCase().stage !== G.stage0; }, el: function () { return inCase(".case-area form")() ? inCase(".case-area")() : inCase(".stg")(); } },
-      { t: "9. 完工了：登錄完工", b: "假設已經修好了。<b>點「登錄完工」</b>。", do: true, el: inCase('[data-act="done"]') },
+      { t: "7. 派案窗口：改派", b: "退回理由和建議單位傳回來了。主責選一個，協辦可以勾好幾個，再<b>點「確認改派」</b>。", do: true, act: needReturned, box: inCase(".dispatch"), el: inCase('[data-act="reassign"]') },
+      { t: "8. 排定什麼時候改", b: "<b>從選單選「已排程」</b>，寫要改什麼、預計效果和完工月份，再按「更新為已排程」。市民會同步看到。",
+        until: function () { var L = practiceCase(); return L.stage === "已排程" && !!L.schedule; }, el: function () { return inCase(".case-area form")() ? inCase(".case-area")() : inCase(".stg")(); } },
+      { t: "案件進到「已排程」", b: "這裡看得到預計幾月完工。施工期間，案件就留在這一格。", act: function () { needSched(); if (window.GovView) window.GovView.showTrack("sched"); }, el: q("#track") },
+      { t: "換到市民端看", b: "排好之後，市民看到什麼？<b>點「市民端」</b>。", do: true, act: needSched, el: q('#viewseg [data-view="citizen"]') },
+      { c: 1, t: "市民看到「已排程」", b: "預計幾月完工、要改什麼、預計效果都看得到。這時候還沒修好，所以<b>還不能投票</b>。", act: needSchedProfile, wait: 700, el: q(".minenote.prog") },
+      { c: 1, t: "⏩ 快轉到完工那天", b: "過了幾個月，工程做完了。<b>點「市府端」</b>回去登錄。", do: true, el: q('#viewseg [data-view="gov"]') },
+      { t: "9. 登錄完工", b: "工程做完了，<b>點「登錄完工」</b>。", do: true, el: inCase('[data-act="done"]') },
       { t: "寫修了什麼", b: "點一個建議，或自己寫一句（例如「變電箱遷移」），再按<b>最下面的「登錄完工」</b>。市民會看到這段文字。",
         act: needDoneForm, until: function () { return !!practiceCase().doneMonth; }, el: inCase(".case-area") },
-      { t: "10. 案件去哪了？", b: "每按一次，案件就會換到對應的格子：剛剛這件已經跑到<b>「已完工」</b>。想找任何一件，點格子就看得到。", act: function () { needDone(); if (window.GovView) window.GovView.showTrack("done"); }, el: q("#track") },
-      { t: "11. 換到市民端檢查", b: "市民看得到嗎？<b>點「市民端」</b>。", do: true, act: needDone, el: q('#viewseg [data-view="citizen"]') },
-      { c: 1, t: "市民看到「已改善」", b: "同一個路口，進度已經變成「已改善」。", act: needCaseProfile, wait: 700, el: q(".sumcard") },
-      { c: 1, t: "12. 重新投票", b: "回報過的人會收到 LINE 通知，請他回來檢查：真的變好，或還是要注意。<b>點「這裡變好了」</b>。", do: true, act: needCaseProfile, el: q("#better") },
+      { t: "10. 案件去哪了？", b: "剛剛這件跑到<b>「已完工」</b>。點格子就能看每件案件。", act: function () { needDone(); if (window.GovView) window.GovView.showTrack("done"); }, el: q("#track") },
+      { t: "11. 再換到市民端", b: "修好了，換市民檢查。<b>點「市民端」</b>。", do: true, act: needDone, el: q('#viewseg [data-view="citizen"]') },
+      { c: 1, t: "市民看到「已改善」", b: "同一個路口，從「已排程」變成「已改善」，現在可以投票了。", act: needCaseProfile, wait: 700, el: q(".sumcard") },
+      { c: 1, t: "12. 重新投票", b: "正式版會用 LINE 通知回報過的人回來檢查。<b>點「這裡變好了」</b>。", do: true, act: needCaseProfile, el: q("#better") },
       { c: 1, t: "選哪裡變好了", b: "選一個就完成。市民的檢查結果會回到市府端的「已完工」。", act: needPraiseChat, until: function () { return document.querySelector("#chat .done"); }, el: q("#phone") },
-      { c: 1, t: "練習完成！", b: "你已經走完一輪：派案 → 退回改派 → 更新進度 → 完工 → 市民檢查。剛剛的操作都會還原，隨時按 ? 再練一次。" }
+      { c: 1, t: "練習完成！", b: "你已經走完一輪：派案 → 退回改派 → 排程 → 完工 → 市民檢查。隨時按 ? 再練一次。" }
     ]
   };
   var G = { set: "citizen", i: 0, timer: null, snap: null, run: 0, miss: 0, heals: 0, caseId: null };
@@ -853,6 +876,11 @@
       var st = TOUR[G.set][G.i];
       if (st.until && st.until()) nextSoon(700);
       else heal(st);
+      if (st.until && !G.waiting) {  // 目標換了（例如選「已排程」後跳出表單）就捲過去，送出按鈕才看得到
+        var cur = st.el && st.el();
+        if (cur && G.seen && cur !== G.seen && $("panel").contains(cur)) cur.scrollIntoView({ block: "center", behavior: "smooth" });
+        G.seen = cur;
+      }
       place();
     }, 300);
   }
@@ -882,7 +910,7 @@
   }
   function runStep(again) {
     var st = TOUR[G.set][G.i], run = G.run, i = G.i, same = function () { return run === G.run && i === G.i; };
-    G.waiting = false; G.miss = 0; if (!again) G.heals = 0;
+    G.waiting = false; G.seen = null; G.miss = 0; if (!again) G.heals = 0;
     if (G.set === "gov" && !st.c && S.view !== "gov" && window.GovView) window.GovView.setView("gov");
     $("t-tip").classList.add("moving");
     if (st.act) st.act();
@@ -1012,7 +1040,7 @@
       '<ol class="board">' + list.map(function (h) {
         var L = S.byId[h.loc]; if (!L) return "";
         return '<li><button class="brow" data-id="' + L.id + '">' + careBadge(L, 24) + '<span class="nm">' + esc(L.name) + '<br><small class="note">' + mmdd(h.date) + " " + esc(myLine(h)) + (h.updates ? "・補充 " + h.updates + " 次" : "") + '</small></span><span class="rt rt-' + L.route + '">' + esc(progressLabel(L)) + "</span></button></li>";
-      }).join("") + '</ol><p class="note">市府處理有進度時，會在這裡和 LINE 通知你。</p></div>';
+      }).join("") + '</ol><p class="note">市府處理有進度時，會顯示在這裡；正式版也會用 LINE 通知你。</p></div>';
   }
 
   function searchLocs(q) {
@@ -1028,7 +1056,7 @@
       .sort(function (a, b) { return trendNumbers(b).recent - trendNumbers(a).recent; });
     if (!rows.length) return "";
     return '<div class="sec"><div class="sec-h"><h3>' + RISE_TAG + "最近變多</h3><span class=\"badge mock\">示意</span></div>" +
-      '<p class="note">回報總數還不多，但最近 ' + S.meta.rising.window + " 個月突然變多：路口可能正在變危險。排行看的是累積人數，這些路口不一定排得到，所以另外列出來。</p>" +
+      '<p class="note">回報總數還不多，但最近 ' + S.meta.rising.window + " 個月突然變多。</p>" +
       '<ol class="board">' + rows.map(function (L) {
         var n = trendNumbers(L);
         return '<li><button class="brow" data-id="' + L.id + '">' + careBadge(L, 24) + '<span class="nm">' + esc(L.name) + '</span><span class="mono v">每月 ' + n.before + " → " + n.recent + " 人</span></button></li>";
@@ -1043,7 +1071,7 @@
     var rows = S.locs.filter(function (L) { return L.district === d && !L.improved; })
       .sort(function (a, b) { return b.reports.concern - a.reports.concern; }).slice(0, 5);
     return '<div class="sec"><div class="sec-h"><h3>各區關心排行（本月）</h3><span class="badge mock">示意</span></div>' +
-      '<p class="note">每個行政區只跟自己比：每區每月前 ' + S.meta.district_quota + " 名送市府（深藍色，標籤是市府目前的處理進度），每區名額一樣；人數還少、但最近變多或曾經擦撞的路口列為急件。名額滿了的排到下個月優先。</p>" +
+      '<p class="note">每區每月前 ' + S.meta.district_quota + " 名送市府（深藍色），名額滿了的下個月優先。</p>" +
       '<div class="tabs btabs" role="tablist">' + dists.map(function (x) {
         return '<button role="tab" data-d="' + x + '" aria-selected="' + (x === d) + '">' + x + "</button>";
       }).join("") + "</div>" +
@@ -1106,7 +1134,7 @@
         "<p>" + n + " 人回報要注意" + (pr ? "、" + pr + " 人說變好了" : "") + "，每月約 " + perMonth(n, t.months) + " 人</p>" +
         '<p class="tl-sum' + (cur ? " summary" : "") + '"><b>AI 摘要：</b>' + esc(cur ? summaryOf(L) : t.summary) + "</p></div></li>";
     }).join("") + "</ol>";
-    if (!canPraise(L)) out += '<p class="note">市府還沒有在這個路口登錄完工。登錄完工後，才開放「這裡變好了」；如果是重大改善，會開始新的階段。</p>';
+    if (!canPraise(L)) out += '<p class="note">市府還沒有在這個路口登錄完工。</p>';
     return out;
   }
 
@@ -1126,7 +1154,7 @@
   }
   function repairsHTML(L) {
     var rs = (L.repairs || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
-    if (!rs.length) return '<p class="note">這個路口還沒有維修紀錄。市府完成維修後會登錄在這裡：日期、修了什麼、處理了哪個問題。</p>';
+    if (!rs.length) return '<p class="note">這個路口還沒有維修紀錄。</p>';
     return '<ul class="repairs">' + rs.map(function (rp) {
       return '<li class="rp rp-' + rp.kind + '"><div class="rp-h"><b class="mono">' + esc(rp.date.replace(/-/g, "/")) + "</b><span>完工</span>" +
         '<span class="rp-kind">' + (rp.kind === "update" ? "市府更新・開新階段" : "小修") + '</span><span class="owner sm">' + esc(rp.unit) + "</span></div>" +
@@ -1160,7 +1188,7 @@
   function plainVerdict(L) {
     var r = L.reports, cats = Object.keys(r.categories).filter(function (c) { return r.categories[c] > 0; }).sort(function (a, b) { return r.categories[b] - r.categories[a]; });
     var cz = cats[0] && r.causes && r.causes[cats[0]] ? Object.keys(r.causes[cats[0]])[0] : null, t = typesOf(L);
-    var lead = L.quadrant === "priority" ? "近三年事故多（本區前 20%）。" : L.quadrant === "prevent" ? "事故還不多，但很多人覺得危險：可能是還沒出事的危險路口。" : "目前事故和回報都不多。";
+    var lead = L.quadrant === "priority" ? "近三年事故多（本區前 20%）。" : L.quadrant === "prevent" ? "事故還不多，但很多人覺得危險。" : "目前事故和回報都不多。";
     var acc = t && t.n ? "事故大多是" + (t.kinds["車與車"] >= t.n / 2 ? "車與車" : "人與車") + "，最常牽涉" + VEH_ORDER.slice().sort(function (a, b) { return (t.vehicles[b] || 0) - (t.vehicles[a] || 0); })[0] + "。" : "";
     return lead + (cats[0] ? "市民最常遇到「" + cats[0] + "」" + (cz ? "（" + cz + "）" : "") + "。" : "") + acc;
   }
@@ -1188,8 +1216,8 @@
     var accSum = sum(L.real.acc_by_year);
     var html =
       '<button class="back" id="back">' + (S.near ? "← 回到我附近" : "← 回到全部路口") + '</button>' +
-      (L.deferred && L.route === "next" ? '<p class="minenote warn">⏳ 承辦已排到<b>下個月</b>處理：' + esc(L.deferred.reason) + "。名額保留，下個月優先。</p>" : "") +
-      (STAGE_ICON[L.stage] && !L.improved ? '<p class="minenote">' + STAGE_ICON[L.stage] + " 目前進度：<b>" + esc(progressLabel(L)) + "</b>" + (L.plan ? "・預計怎麼改：" + esc(L.plan) : "") + "</p>" : "") +
+      (L.deferred && L.route === "next" ? '<p class="minenote warn">⏳ 承辦已排到<b>下個月</b>處理：' + esc(L.deferred.reason) + "。</p>" : "") +
+      (STAGE_ICON[L.stage] && !L.improved ? '<p class="minenote prog">' + STAGE_ICON[L.stage] + " 目前進度：<b>" + esc(progressLabel(L)) + "</b>" + (L.plan ? "<br>要改什麼：" + esc(L.plan) : "") + (L.effect ? "<br>預計效果：" + esc(L.effect) : "") + "</p>" : "") +
       (myReport(L.id) ? '<p class="minenote"><i class="mineb static">我</i>你在 ' + mmdd(myReport(L.id).date) + " 回報過這裡：" + esc(myLine(myReport(L.id))) + "。目前進度：" + esc(progressLabel(L)) + "</p>" : "") +
       '<div class="titlerow"><div class="wx">' + careBadge(L, 52) + '</div><div><p class="eyebrow">路口小檔案</p><h1 class="ptitle">' + esc(L.name) + '</h1></div></div>' +
       '<div class="tagsrow"><span class="qtag" style="--qc:var(' + q.v + ');background:var(' + q.v + ')">' + q.name + '</span><span class="stagetag">處理進度：' + esc(progressLabel(L)) + "</span>" + (L.trend.rising ? '<span class="stagetag risetag">' + RISE_TAG + "最近變多</span>" : "") + "</div>" +
@@ -1206,7 +1234,7 @@
 
       '<div class="sec"><div class="sec-h"><h3>處理進度</h3><span class="badge mock">示意</span></div><ol class="steps">' +
       STAGES.map(function (s, i) { return '<li class="' + (i < stageIdx ? "is-done" : i === stageIdx ? "is-now" : "") + '"><i></i>' + s + "</li>"; }).join("") + "</ol>" +
-      (L.schedule && L.stage === "已排程" ? '<p class="accnote">市府預計 <b>' + L.schedule.replace("-", " 年 ").replace(/ 0(\d)$/, " $1") + " 月</b>完工" + (L.plan ? "，預計怎麼改：<b>" + esc(L.plan) + "</b>" : "") + "。</p>" : "") +
+      (L.schedule && L.stage === "已排程" ? '<p class="accnote">市府預計 <b>' + L.schedule.replace("-", " 年 ").replace(/ 0(\d)$/, " $1") + " 月</b>完工" + "</p>" : "") +
       "</div>" +
       '<div class="sec"><div class="sec-h"><h3>什麼時候、遇到什麼</h3><span class="badge mock">示意</span></div>' +
       '<div class="twocol"><div>' + K.ring24(r.hours, 128) + '</div><div class="bars">' +
@@ -1284,8 +1312,8 @@
       $("phone").hidden = false;
       $("chat").innerHTML = "";
       var TL = window.TaoguoLINE || {};
-      R.bot("嗨" + (TL.user ? "，" + esc(TL.user.name) : "") + " " + titleChip(myBadge(), 14) + "！這是「桃過一劫」的回報小幫手（示意）。差點出事、好險逃過一劫的地方，都可以跟我說。");
-      R.bot('這裡用來回報「差點出事、讓人害怕」的路口。<br><b>緊急狀況</b>（大坑洞、號誌全滅、路樹倒塌）請直接打 <b>1999</b>；有人受傷請打 <b>110／119</b>。');
+      R.bot("嗨" + (TL.user ? "，" + esc(TL.user.name) : "") + " " + titleChip(myBadge(), 14) + "！我是「桃過一劫」回報小幫手（示意）。差點出事的路口，都可以跟我說。");
+      R.bot('<b>緊急狀況</b>（大坑洞、號誌全滅、路樹倒塌）請直接打 <b>1999</b>；有人受傷請打 <b>110／119</b>。');
       if (!S.me) R.stepAvatar(); else R.askSameAvatar();
     },
     askSameAvatar: function () {
@@ -1299,7 +1327,7 @@
       if (h) { h.updates = (h.updates || 0) + 1; h.cat = R.ctx.cat; h.sev = R.ctx.sev; h.time = R.ctx.time; h.last = new Date().toISOString(); saveHistory(hist); }
       if (R.ctx.text) L.comments.unshift({ tone: "concern", category: R.ctx.cat, text: R.ctx.text, user: S.me.user, mine: true });
       refresh(L);
-      R.bot("已補充到你原本的回報：" + esc(R.ctx.cat + "・" + R.ctx.sev) + "。<b>人數不重複計算</b>，但承辦看摘要時會看到最新的狀況。");
+      R.bot("已補充到你原本的回報：" + esc(R.ctx.cat + "・" + R.ctx.sev) + "。<b>人數不重複計算</b>。");
       R.opts(["看這個路口", "關閉"], function (t) { if (t === "看這個路口") { R.close(); select(L.id, true); } else R.close(); });
       renderMarkers();
     },
@@ -1395,19 +1423,19 @@
       var n = R.ctx.mode === "praise" ? L.reports.praise : L.reports.concern;
       var mine = L.doneAt ? myCheck(L) : myOpenReport(L, R.ctx.mode);  // 完工後的檢查一人一票，兩個按鈕只能選一個
       if (mine && !R.ctx.update) {
-        R.bot("你在 <b>" + mmdd(mine.date) + "</b> 回報過這個路口了：" + esc(myLine(mine)) + "。<br>目前進度：<b>" + esc(progressLabel(L)) + "</b>。<b>一人一次</b>，同一個路口只計一次。");
+        R.bot("你在 <b>" + mmdd(mine.date) + "</b> 回報過這個路口了：" + esc(myLine(mine)) + "。<br>目前進度：<b>" + esc(progressLabel(L)) + "</b>。同一個路口<b>一人只計一次</b>。");
         var opts = R.ctx.mode === "praise" || mine.mode === "praise" ? ["看這個路口", "回報別的路口", "關閉"] : ["補充新的狀況", "看這個路口", "回報別的路口", "關閉"];
         R.opts(opts, function (t) {
           if (t === "看這個路口") { R.close(); select(L.id, true); }
           else if (t === "回報別的路口") { R.ctx.loc = null; R.stepWhere(); }
-          else if (t === "補充新的狀況") { R.ctx.update = true; R.bot("好，補充的內容會加在你原本的回報裡，人數不重複計算。"); R.stepCat(); }
+          else if (t === "補充新的狀況") { R.ctx.update = true; R.bot("好，會加在你原本的回報裡。"); R.stepCat(); }
           else R.close();
         });
         return;
       }
       var crowd = '<div class="crowd" style="margin-top:6px">' + crowdHTML(L.reports.users, 24) + "</div>";
       if (R.ctx.mode === "praise" && !canPraise(L)) {
-        R.bot("這個路口市府還沒有發布改善更新，等改善完成後才能說「這裡變好了」。要改成回報這裡要注意嗎？");
+        R.bot("這個路口還沒完工，還不能說「這裡變好了」。要改成回報要注意嗎？");
         R.opts(["改成回報要注意", "關閉"], function (t) { if (t === "關閉") R.close(); else { R.ctx.mode = "concern"; R.announce(true); } });
         return;
       }
@@ -1417,7 +1445,7 @@
         R.opts(PRAISE_OPTS, function (t) { R.ctx.praise = t; R.finish(); });
         return;
       }
-      R.bot(n ? "這裡已經有 <b>" + n + "</b> 人說過要注意，你不是一個人。" + crowd : "你是第一個回報這裡的人。");
+      R.bot(n ? "這裡已經有 <b>" + n + "</b> 人說過要注意。" + crowd : "你是第一個回報這裡的人。");
       var top = Object.keys(L.reports.categories).sort(function (a, b) { return L.reports.categories[b] - L.reports.categories[a]; })[0];
       if (R.ctx.quick && top) {
         R.bot("你遇到的也是「" + top + "」嗎？");
@@ -1431,7 +1459,7 @@
     stepFreq: function () { R.bot("多常遇到？"); R.opts(["每天", "常常", "遇過一次"], function (t) { R.ctx.freq = t; R.stepSev(); }); },
     stepSev: function () { R.bot("有多危險？"); R.opts(SEVERITY, function (t) { R.ctx.sev = t; R.stepText(); }); },
     stepText: function () {
-      R.bot("想多說一點嗎？請描述路口的狀況，<b>不要寫出個人姓名、店名或車牌</b>。可以打字，正式版也可以直接錄語音（可說台語）。");
+      R.bot("想多說一點嗎？<b>不要寫出個人姓名、店名或車牌</b>。正式版也可以錄音（可說台語）。");
       var w = document.createElement("div"); w.style.alignSelf = "stretch"; w.style.display = "flex"; w.style.flexDirection = "column"; w.style.gap = "6px";
       w.innerHTML = '<label class="note" for="rtext">補充說明（選填，按 Enter 送出、Shift＋Enter 換行）</label><textarea id="rtext" maxlength="200" placeholder="例如：右轉時看不到斑馬線上的人"></textarea>';
       var o = document.createElement("div"); o.className = "opts";
@@ -1439,7 +1467,7 @@
         var b = document.createElement("button"); b.className = "opt"; b.type = "button"; b.textContent = t;
         b.addEventListener("click", function () {
           var v = $("rtext").value.trim();
-          if (/[A-Z]{2,3}-?\d{3,4}|\d{3,4}-?[A-Z]{2,3}/i.test(v)) { R.bot("看起來有車牌號碼，請刪掉後再送出。我們回報的是路口，不是某個人。"); return; }
+          if (/[A-Z]{2,3}-?\d{3,4}|\d{3,4}-?[A-Z]{2,3}/i.test(v)) { R.bot("看起來有車牌號碼，請刪掉後再送出。"); return; }
           w.remove(); o.remove();
           if (v) R.me(v);
           R.ctx.text = v; R.finish();
@@ -1478,8 +1506,8 @@
         '<div class="stage"><div class="crowdline">' + crowdHTML(r.users, 14) + '</div><div class="me">' + K.avatar(S.me.user, S.me.color, 44) + '</div><div class="road"></div></div>' +
         '<p class="note">' + titleChip(myBadge(), 16) + " 你的頭銜會顯示在留言旁</p>" +
         '<p class="mine">' + esc(R.ctx.mode === "praise" ? "你說：" + R.ctx.praise : "你回報：" + R.ctx.cat + "・" + R.ctx.time + "・" + (R.ctx.freq || "") + "・" + R.ctx.sev) + "</p>" +
-        '<p class="note">' + (R.ctx.mode === "praise" ? "謝謝你！我們會把這句感謝轉給負責改善的單位。" : "我們每月會把這裡整理給市府。處理有進展時，會在這裡通知你。") + "</p>" +
-        '<p class="note"><i class="mineb static">我</i>已加入「我的回報」，地圖上這個路口會標「我」，之後可以回來看進度。</p>' +
+        '<p class="note">' + (R.ctx.mode === "praise" ? "謝謝你！這句話會轉給負責的單位。" : "處理進度可以到「我的回報」看；正式版會用 LINE 通知你。") + "</p>" +
+        '<p class="note"><i class="mineb static">我</i>已加入「我的回報」，地圖上會標「我」。</p>' +
         '<p class="note">（示意：這筆回報不會送出' + (window.TaoguoLINE && window.TaoguoLINE.user ? '；同一個 LINE 帳號每個路口只計一次' : '') + '）</p>';
       $("chat").appendChild(d);
       var me = d.querySelector(".stage .me"), line = d.querySelector(".crowdline");

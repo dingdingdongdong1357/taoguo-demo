@@ -417,6 +417,7 @@ body.gov #report{display:none}
 .case.quick{border:2px solid var(--storm)}
 .qtags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
 .qtag{display:inline-flex;align-items:center;gap:2px;padding:2px 8px;border-radius:999px;background:var(--surface-2,#eee);font-size:13px}
+.qtags .qtag{color:var(--ink)}
 .qtag.rise{background:rgba(214,69,65,.12)}
 .qtag.ok{background:rgba(63,122,94,.15)}
 .btn.ghost{background:transparent;border:1px solid currentColor}
@@ -645,3 +646,7 @@ table.rules tr.on td{font-weight:700}
 @media (max-width:480px){.trk{grid-template-columns:repeat(4,1fr)}}
 .mk .fixb{position:absolute;left:50%;top:100%;transform:translate(-50%,-6px);padding:1px 7px;border-radius:999px;background:var(--marking);color:#1F2427;border:1.5px solid var(--surface);font:700 11px/1.4 var(--f-body);font-style:normal;white-space:nowrap}
 @media (max-width:480px){.toast{width:calc(100vw - 24px);flex-wrap:wrap}}
+.reco { border: 0; margin: 8px 0 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
+.reco legend { padding: 0; margin-bottom: 4px; font-size: 13px; color: var(--muted, #666); }
+.reco label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.reco label[hidden] { display: none; }
