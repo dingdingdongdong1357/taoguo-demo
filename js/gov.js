@@ -639,6 +639,7 @@
       if (kindOf(L)) { L.stage = "已收到"; L.doneMonth = L.doneAt = L.doneBase = L.dispatched = L.decision = null; L.improved = false; L.route = "direct"; L.route_reason = "承辦重新列入"; moved(L, "已重新列入"); focus(L.id); return; }
       if (L.doneMonth || L.stage === "評估後不改善" || L.stage === "已改善") { L.stage = "已收到"; L.doneMonth = L.doneAt = L.doneBase = L.dispatched = null; }
       delete L.deferred;
+      if (L.stage === "收集中") L.stage = "已收到";  // 列入之後，市民端也要看到「已收到」
       L.route = "fast"; L.route_reason = "承辦主動列入：" + (L.trend.rising ? "最近回報變多" : "承辦查看後判斷需要處理");
       U.renderMarkers(); moved(L, "已列入本月案件"); focus(L.id);
     });

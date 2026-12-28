@@ -755,3 +755,6 @@ p.big b{font-size:26px}
 .thanksbox{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--sunny) 14%,var(--surface));border:1.5px solid var(--sunny)}
 .thanksbox p{margin:0;line-height:1.6}
 .brow .v small{font-size:12px}
+@media (max-width:820px){.back{min-height:36px;padding-right:12px}.viewseg button{min-height:32px}.qmark{min-width:32px;min-height:32px}.qmark.inline{min-width:0;min-height:0}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body.gov .brand-sub::after{color:#9C3422!important}}
+:root[data-theme="dark"] body.gov .brand-sub::after{color:#9C3422!important}
