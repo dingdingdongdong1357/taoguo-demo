@@ -688,18 +688,18 @@
   function achCardHTML() {
     var im = impactOf();
     var b = myBadge(im), n = badgesOf(im).filter(function (x) { return x.ok; }).length;
-    return '<button class="achcard" id="achopen" type="button"><span class="ach-ic">' + badgeSVG(b, 44) + '</span><span class="ach-tx"><b>我的成就：' + im.pts + " 點・頭銜「" + esc(b.name) + "」</b>" +
-      "<small>徽章 " + n + " / " + badgesOf(im).length + "・看頭銜和計點規則 →</small></span></button>";
+    return '<button class="achcard" id="achopen" type="button"><span class="ach-ic">' + badgeSVG(b, 44) + '</span><span class="ach-tx"><span class="ach-k">你的頭銜（留言旁的稱號）</span><b>' + esc(b.name) + "</b>" +
+      "<small>" + im.pts + " 點・徽章 " + n + " / " + badgesOf(im).length + "・換頭銜、看怎麼得點 →</small></span></button>";
   }
   function renderAchievements() {
     S.sel = null;
     var im = impactOf();
     var html = '<button class="back" id="back">← 回到首頁</button>' +
-      playerCardHTML(im) +
+      playerCardHTML(im) + titleDemoHTML(im) +
       '<label class="major"><input type="checkbox" id="pub"' + (isPublic() ? " checked" : "") + "> 讓別人看到我的頭銜（沒勾的話，只有你自己看得到）</label>" +
       '<p class="lede">按「回報」不給點，有結果才給。</p>' +
       '<div class="sec"><div class="sec-h"><h3>徽章圖鑑（' + badgesOf(im).filter(function (x) { return x.ok; }).length + " / " + badgesOf(im).length + '）</h3><span class="badge mock">示意</span></div>' +
-      '<p class="note">解鎖的徽章可以當頭銜。「地方頭銜」會跟著你最常關心的地方和類別改名字。</p>' + badgeGridHTML(im) + "</div>" +
+      '<p class="note">每解鎖一個徽章，就多一個頭銜可以選。「地方頭銜」會跟著你最常關心的地方和類別改名字。</p>' + badgeGridHTML(im) + "</div>" +
       '<div class="sec"><div class="sec-h"><h3>怎麼得到點數</h3></div><table class="rules"><tr><th>做了什麼</th><th>點數</th><th>你目前</th></tr>' +
       IMPACT_RULES.map(function (r) { return "<tr" + (im.got[r[0]] ? ' class="on"' : "") + "><td>" + esc(r[2]) + '</td><td class="mono">+' + r[1] + '</td><td class="mono">' + im.got[r[0]] + " 次</td></tr>"; }).join("") +
       "</table></div>" +
@@ -746,7 +746,7 @@
       G.caseId = ps[0].id;
     }
     if (!G.caseId) {
-      var cs = S.locs.filter(function (L) { return L.route === "district"; }).sort(function (a, b) { return (a.prio || 99) - (b.prio || 99); });
+      var cs = S.locs.filter(function (L) { return L.route === "district" && L.district === "中壢區"; }).sort(function (a, b) { return (a.prio || 99) - (b.prio || 99); });
       var c = cs.filter(function (L) { return !L.dispatched && !L.returned; })[0] || cs[0] || SAMPLE();
       G.caseId = c.id;
     }
@@ -755,6 +755,7 @@
   /* 市府端「點圓圈」用的路口：不在本月名單、潛在危險的優先 */
   function quietSample() {
     var ls = S.locs.filter(function (L) { return !$("case-" + L.id) && !L.improved; });
+    var near = ls.filter(function (L) { return L.district === "中壢區"; }); if (near.length) ls = near;
     return ls.filter(function (L) { return L.quadrant === "prevent"; })[0] || ls[0] || SAMPLE();
   }
   function needQuick() { if (!$("quick") && window.GovView) window.GovView.focus(quietSample().id); }
@@ -776,14 +777,37 @@
   function voted() { return !!myCheck(practiceCase()); }
   function needPraiseChat() { needCaseProfile(); if ($("phone").hidden) R.open({ loc: practiceCase().id, mode: "praise" }); }
   var inCase = function (sel) { return function () { var c = firstCase(); return c && c.querySelector(sel); }; };
+  /* 三類、兩端都從這裡開始：先選地方，再選類別。固定用中壢區練習，後面的案件才接得上 */
+  function zone() { return window.CityView.state.base.districts.map(function (d) { return d.name; }).indexOf("中壢區"); }
+  function inZone() { var c = window.CityView.state.scope; return c.length === 1 && c[0].d === zone() && c[0].v < 0; }
+  function atHome() { return S.view === "gov" || !!$("c-cats"); }
+  function redraw() { if (S.view === "gov") window.GovView.render(); else renderOverview(); }
+  function wholeCity() { window.CityView.endReport(); trafficHome(); redraw(); window.CityView.fit(600); }
+  function needZone() { if (!inZone() || !atHome()) { homeCat(); redraw(); window.CityView.fit(600); } }
+  function needCat() { if (!inZone() || !atHome() || window.CityView.single() !== G.cat) { homeCat(); redraw(); window.CityView.fit(600); } }
+  function placeSteps(gov) {
+    return [
+      { t: "先選地方", b: (gov ? "你負責哪一區，就選哪一區。" : "想看哪裡，就選哪裡。") + "現在是全桃園，<b>從「行政區」選單選「中壢區」</b>。", act: function () { if (inZone()) return; wholeCity(); }, until: inZone, el: q("#c-d") },
+      { t: "還可以選得更細", b: gov ? "選「里」，就只看那一個里。負責好幾區的話，按<b>「＋ 加另一個區或里」</b>一起看；按「回全桃園」就重來。" : "選「里」，就只看那一個里。想一次看好幾個地方，按<b>「＋ 加另一個區或里」</b>。也可以直接搜尋路名，或按「📍 我附近」看身邊的。", act: needZone, el: q(".findbox") },
+      { t: gov ? "再選你負責的類別" : "再選你關心的事", b: function () { return "一次看一類，地圖才不會太亂。這次練習<b>點「" + catName() + "」</b>。"; }, do: true, act: needZone, el: function () { return document.querySelector('[data-g="' + G.cat + '"]'); } }
+    ];
+  }
+  function filterStep() {
+    return { t: "只看你要的", b: function () { return "<b>只看還沒完成的</b>：把修好的先藏起來。<br><b>過去紀錄</b>：找回完工超過 3 個月的。" + (G.cat ? "" : "<br><b>疊上真實事故</b>：看哪些路口常出車禍。"); }, act: needCat, el: q(".chips.refs") };
+  }
+  function listStep() {
+    return { t: "要注意哪幾個", b: function () { return "清單可以換看法：最多人反映、等最久" + (G.cat ? "、修過又壞、修了還有問題" : "") + "。里長、議員可以按最下面的<b>「複製這個範圍的摘要」</b>，貼到 LINE 群組。"; }, act: needCat, el: q("#c-top") };
+  }
+  var PERF = { t: "修得怎麼樣", b: "收到幾件、修好幾件、多久修好，每個月都看得到。<b>收到一直比修好多</b>，就是案件愈積愈多了。", act: needCat, el: q("#perf") };
   /* 步驟：do＝要使用者點 el；until＝要等到畫面出現某個狀態（例如回報完成）；沒有 do/until 就是說明，按「下一步」 */
   var TOUR = {
     citizen: [
-      { t: "來練習一次吧！", b: "接下來你會<b>自己動手</b>：找路口、回報、探索、收集徽章。<br><b>這是練習模式</b>，結束後會還原。", pick: true,
+      { t: "來練習一次吧！", b: "接下來你會<b>自己動手</b>：選地方、找路口、回報、探索、收集徽章。<br><b>這是練習模式</b>，結束後會還原。", pick: true,
         act: function () { toCitizen(); trafficHome(); renderOverview(); fitAll(true); } },
-      { t: "選地方、選關心的事", b: "平常看到的是<b>全桃園</b>，可以縮小到一個區或一個里。關心的事一次看一類，現在看「交通安全」。", el: q("#c-cats") },
-      { t: "這裡怎麼運作", b: "交通安全由我們收集，每月挑出來請市府會勘。點數和避免亂報的規則也寫在這裡，平常收著，想看再點開。", act: openRules, el: q("#rules") },
-      { t: "看懂地圖", b: "一個圓圈＝一個路口，數字和大小＝回報人數。紅色「亡 1」是近三年死亡事故件數。", el: q("#legend") },
+    ].concat(placeSteps(false), [filterStep(),
+      { t: "這裡怎麼運作", b: "交通安全由我們收集，每月挑出來請市府會勘。點數和避免亂報的規則也寫在這裡，平常收著，想看再點開。", act: function () { needCat(); openRules(); }, el: q("#rules") },
+      listStep(),
+      { t: "看懂地圖", b: "一個圓圈＝一個路口，數字和大小＝回報人數。紅色「亡 1」是近三年死亡事故件數。", act: function () { needCat(); fitAll(true); }, el: q("#legend") },
       { t: "點這個圓圈", b: "這是「潛在危險」的路口：事故比附近少，但很多人覺得危險。<b>點它</b>打開小檔案。", do: true,
         el: function () { var L = SAMPLE(); return S.markers[L.id] && S.markers[L.id].el; },
         act: function () { var L = SAMPLE(); S.map.easeTo({ center: [L.lon, L.lat], zoom: 15.6, duration: 600, offset: window.CityView.lift() }); }, wait: 750 },
@@ -796,16 +820,19 @@
         el: q(".sec.explore .brow"), act: function () { if (!$("phone").hidden) R.close(); trafficHome(); renderOverview(); fitAll(true); } },
       { act: needExploreCard, wait: 700, t: "告訴我們這裡怎麼樣", b: "假裝你剛經過這裡，<b>點「這次還好」</b>就完成探索。", do: true, el: q("#x-ok") },
       { t: "回到首頁", b: "點「← 回到首頁」。", do: true, el: q("#back") },
-      { act: needOverview, t: "看你的成就", b: "剛剛的探索解鎖了徽章。按回報不給點，別人也遇到、市府確認、真的改善才給。<b>點這張卡</b>。", do: true, el: q("#achopen") },
-      { act: needAch, t: "戴上新頭銜", b: "解鎖的徽章可以當頭銜，要不要讓別人看到由你決定。<b>點「戴上這個頭銜」</b>。", do: true, el: q("[data-eq]") },
+      { act: needOverview, t: "看你的成就", b: "剛剛的探索解鎖了徽章，可以換<b>頭銜</b>（你的稱號）。按回報不給點，別人也遇到、市府確認、真的改善才給。<b>點這張卡</b>。", do: true, el: q("#achopen") },
+      { act: needAch, t: "這是你的頭銜", b: "頭銜就是你在這裡的<b>稱號</b>，會跟在你的留言後面。別人一看就知道你常幫哪裡、常幫什麼。要不要讓別人看到，由你決定。", el: q(".mytitle") },
+      { act: needAch, t: "換上新頭銜", b: "剛剛探索完，解鎖了新徽章<b>「尋寶新手」</b>。<b>點「戴上這個頭銜」</b>，換成它。", do: true, el: function () { return document.querySelector('[data-eq="seek1"]') || document.querySelector(".bcard.eq"); } },
+      { act: needAch, t: "換好了", b: "留言會變成這樣。之後想換，從首頁的<b>「你的頭銜」</b>進來就可以。", el: q(".mytitle") },
       { t: "進階：切到「兩者對照」", b: "最後看事故和回報有沒有落差。<b>點「兩者對照」</b>。", do: true, el: q('[data-layer="compare"]'), act: function () { trafficHome(); renderOverview(); fitAll(true); } },
       { t: "讀散布圖", b: "每個點是一個路口：<b>左上</b>＝很多人說危險，事故比較少；<b>右下</b>＝事故多，卻少人回報。<b>點左上的任一個點</b>試試。", do: true, el: q("#scatcard .scatter") },
-      { t: "練習完成！", b: "你已經走完一次：找路口 → 回報 → 探索 → 收集徽章 → 讀散布圖。<br>隨時按右上角 ? 可以再練習一次。" }
-    ],
+      { t: "練習完成！", b: "你已經走完一次：選地方 → 找路口 → 回報 → 探索 → 收集徽章 → 讀散布圖。<br>隨時按右上角 ? 可以再練習一次。" }
+    ]),
     gov: [
-      { t: "來練習一次承辦流程", b: "你會<b>自己動手</b>處理一個案件：看順序、確認權責、派案進 1999、局處退回、改派、排程、登錄完工，再到市民端檢查。<br><b>這是練習模式</b>，結束後全部還原。", pick: true,
-        act: function () { trafficHome(); window.GovView.render(); practiceCase(); fitAll(true); } },
-      { t: "先看分工", b: "交通安全<b>每月挑選</b>：每區前 3 名，加上急件。同一個路口常牽涉好幾個單位，所以常要會勘。", el: q(".flow") },
+      { t: "來練習一次承辦流程", b: "你會<b>自己動手</b>處理一個案件：選範圍、看順序、確認權責、派案進 1999、局處退回、改派、排程、登錄完工，再到市民端檢查。<br><b>這是練習模式</b>，結束後全部還原。", pick: true,
+        act: wholeCity }
+    ].concat(placeSteps(true), [
+      { act: needCat, t: "先看分工", b: "交通安全<b>每月挑選</b>：每區前 3 名，加上急件。同一個路口常牽涉好幾個單位，所以常要會勘。", el: q(".flow") },
       { t: "看懂地圖", b: "一個圓圈＝一個路口，數字和大小＝回報人數。紅色「亡 1」是近三年死亡事故件數。", act: function () { setLayer("reports"); fitAll(true); }, el: q("#legend") },
       { t: "三種看法", b: "<b>市民回報</b>：哪裡讓人害怕。<b>真實事故</b>：哪裡常出事。<b>兩者對照</b>：找出事故比較少、但很多人覺得危險的路口。", el: function () { var b = document.querySelector("[data-layer]"); return b && b.parentNode; } },
       { t: "點這個圓圈", b: "這個路口沒進本月名單，承辦也可以自己點開來看。<b>點它</b>。", do: true,
@@ -814,6 +841,7 @@
       { t: "路口摘要", b: "回報、事故、AI 摘要都在這裡。覺得要處理，就按「主動列入本月案件」。", act: needQuick, el: q("#quick") },
       { t: "1. 先看全貌：散布圖", b: "一個點就是一個路口。<b>左上</b>＝很多人說危險、事故還少；<b>右下</b>＝常出事、卻少人回報。", act: function () { var k = $("quick"); if (k) k.remove(); fitAll(true); setScat(true); }, el: q("#scatcard") },
       { t: "2. 本月處理順序", b: "① 近三年有死亡事故 ② 急件 ③ 學校、醫院附近 ④ 事故和回報都多的。", el: q(".prio") },
+      PERF,
       { t: "3. 讀案件卡", b: "AI 把幾十筆回報濃縮成摘要，列出原因和人數。", el: inCase(".case-ai") },
       { t: "4. 確認權責單位", b: "AI 依對照表建議主責和協辦，可以換主責、加減單位。這次照 AI 建議就好。", el: inCase(".case-owners") },
       { t: "5. 確認派案", b: "<b>點「確認派案」</b>，系統會在 1999 開一張案件。", do: true, el: inCase('[data-act="dispatch"]') },
@@ -835,7 +863,7 @@
       { c: 1, t: "12. 重新投票", b: "正式版會用 LINE 通知回報過的人回來檢查。<b>點「這裡變好了」</b>。", do: true, act: needCaseProfile, el: q("#better") },
       { c: 1, t: "選哪裡變好了", b: "選一個就完成。市民的檢查結果會回到市府端的「已完工」。", act: function () { if (G.cat) needVote(); else needPraiseChat(); }, until: function () { return G.cat ? voted() : document.querySelector("#chat .done"); }, el: function () { return G.cat ? $("c-ask") : $("phone"); } },
       { c: 1, t: "練習完成！", b: "你已經走完一輪：派案 → 退回改派 → 排程 → 完工 → 市民檢查。隨時按 ? 再練一次。" }
-    ]
+    ])
   };
   /* 道路與設施、環境：同一套步驟，換成各自的問題和圖 */
   var EX = [null, { sub: 1, place: [121.2215, 24.9665] }, { sub: 8, place: [121.2215, 24.9665] }];
@@ -854,11 +882,14 @@
   function mineNew() { return !!(S.sel && S.sel[0] === "M"); }
   var GENERIC = {
     citizen: [
-      { t: "來練習一次吧！", b: function () { return "這次練習<b>" + catName() + "</b>：看別人反映了什麼、說「我也遇到」，再自己放一個點。<br><b>這是練習模式</b>，結束後會還原。"; }, pick: true,
-        act: function () { toCitizen(); homeCat(); renderOverview(); window.CityView.fit(600); } },
-      { t: "選地方、選關心的事", b: function () { return "平常看到的是<b>全桃園</b>。現在縮小到中壢區，看「" + catName() + "」。下面還可以再選更細的問題。"; }, el: q("#c-cats") },
-      { t: "這裡怎麼運作", b: "這一類會轉給 1999 處理（示意），大家在這裡看進度、修好後回來檢查。點數和避免亂報的規則也在這裡，想看再點開。", act: openRules, el: q("#rules") },
+      { t: "來練習一次吧！", b: function () { return "這次練習<b>" + catName() + "</b>：選地方、看別人反映了什麼、說「我也遇到」，再自己放一個點。<br><b>這是練習模式</b>，結束後會還原。"; }, pick: true,
+        act: function () { toCitizen(); wholeCity(); } }
+    ].concat(placeSteps(false), [
+      { t: "再選更細的問題", b: function () { return "只關心其中一種，就點它，例如「" + subName() + "」。再點一次就取消。"; }, act: needCat, el: q("#c-subs") },
+      filterStep(),
+      { t: "這裡怎麼運作", b: "這一類會轉給 1999 處理（示意），大家在這裡看進度、修好後回來檢查。點數和避免亂報的規則也在這裡，想看再點開。", act: function () { needCat(); openRules(); }, el: q("#rules") },
       { t: "看懂地圖", b: "一個圓圈＝一個地方，越大表示越多人反映；淡色是已經完成。虛線連起來的兩個圓圈，可能是同一個，等市府確認。", el: q("#legend") },
+      listStep(),
       { t: "點第一個地方", b: "這是最多人反映、還沒完成的。<b>點它</b>。", do: true, el: gRow, act: function () { if (!gRow()) { homeCat(); renderOverview(); } } },
       { t: "看大家說了什麼", b: "每一類的圖都不一樣：坑洞看大小、路燈看幾盞、噪音看幾點最吵。", act: needPoint, wait: 800, el: q(".sec.viz") },
       { t: "點「我也遇到」", b: "人數會加在同一個地方，不會變成好幾張單。", do: true, act: needPoint, el: q("#c-me") },
@@ -873,19 +904,21 @@
       { t: "是同一個嗎？", b: "附近有人講過，會把每一個都列出來，附上距離和樣子。認不出來就選「不確定」，由市府到現場確認。<b>選一個按鈕</b>往下走。", until: function () { return !!$("c-ask"); }, el: q("#c-found") },
       { t: "回答完，送出", b: "每題<b>選一個，再按「送出」</b>。「長什麼樣子」會公開，「跟市府說的」不公開，都可以不寫。", until: joined, el: q("#c-ask") },
       { t: "你的點上地圖了", b: "之後別人經過，也可以說「我也遇到」。市府一有進度，這裡就會更新。", el: q(".ptcard") },
-      { t: "練習完成！", b: "你已經走完一次：看地圖 → 我也遇到 → 自己放點。<br>隨時按右上角 ? 可以換一類再練習。" }
-    ],
+      { t: "練習完成！", b: "你已經走完一次：選地方 → 看地圖 → 我也遇到 → 自己放點。<br>隨時按右上角 ? 可以換一類再練習。" }
+    ]),
     gov: [
-      { t: "來練習一次承辦流程", b: function () { return "這次處理<b>" + catName() + "</b>：看分工、派案進 1999、局處退回、改派、排程、登錄完工，再到市民端檢查。<br><b>這是練習模式</b>，結束後全部還原。"; }, pick: true,
-        act: function () { homeCat(); window.GovView.render(); practiceCase(); window.CityView.fit(600); } },
-      { t: "先看分工", b: function () { return window.Kinds.flow[G.cat].how; }, el: q(".flow") },
-      { t: "1. 誰手上有幾件", b: "依主責單位分好了。點一個單位，就只看它的案件。", el: q("#units") },
+      { t: "來練習一次承辦流程", b: function () { return "這次處理<b>" + catName() + "</b>：選範圍、看分工、派案進 1999、局處退回、改派、排程、登錄完工，再到市民端檢查。<br><b>這是練習模式</b>，結束後全部還原。"; }, pick: true,
+        act: wholeCity }
+    ].concat(placeSteps(true), [
+      { act: needCat, t: "先看分工", b: function () { return window.Kinds.flow[G.cat].how; }, el: q(".flow") },
       { t: "怎麼分急不急", b: "只問一件事：<b>放著不管，多久會有人受傷？</b>時限參考臺北市的規定。平常收著，承辦想看再點開。", act: function () { var d = $("levels"); if (d) d.open = true; }, el: q("#levels") },
-      { t: "2. 先處理哪一件", b: "今天可能有人受傷的先，再看有沒有超過時限，最後看人數。", act: function () { var d = $("levels"); if (d) d.open = false; }, el: q(".prio") },
+      { t: "1. 先處理哪一件", b: "今天可能有人受傷的先，再看有沒有超過時限，最後看人數。", act: function () { var d = $("levels"); if (d) d.open = false; }, el: q(".prio") },
+      { t: "2. 誰手上有幾件", b: "依主責單位分好了。點一個單位，就只看它的案件。", el: q("#units") },
+      PERF,
       { t: "3. 讀案件卡", b: "AI 把大家的回報濃縮成幾句話。", el: inCase(".case-ai") },
       { t: "4. 確認權責單位", b: "市民選的答案會對到單位，AI 先建議主責。可以換主責、加減單位，這次照建議就好。", el: inCase(".case-owners") },
       { t: "是不是同一個？", b: "有市民回報時選了「不確定」。可以合併、分開，或到現場再看；確認之前不能結案。這次<b>點「是同一個，合併」</b>。", do: true, el: inCase("[data-merge]") }
-    ].concat(TOUR.gov.slice(-17))
+    ], TOUR.gov.slice(-17))
   };
   function steps() { return G.cat ? GENERIC[G.set] : TOUR[G.set]; }
   var G = { cat: 0, set: "citizen", i: 0, timer: null, snap: null, run: 0, miss: 0, heals: 0, caseId: null };
@@ -926,7 +959,7 @@
     }
     hideFixToast();
     if (!G.snap) practiceStart();
-    if (start && G.cat) homeCat();
+    if (start) homeCat();
     el.hidden = false; runStep();
     clearInterval(G.timer);
     G.timer = setInterval(function () {  // 畫面會重畫，持續追著目標；until 步驟達成就前進
@@ -1086,6 +1119,13 @@
         (on ? (b.id === eq ? '<span class="xtag ok">配戴中</span>' : '<button type="button" class="btn small" data-eq="' + b.id + '">戴上這個頭銜</button>') : '<span class="xtag">未解鎖</span>') + "</div>";
     }).join("") +
       '<div class="bcard soon"><span class="bq">?</span><b>更多徽章</b><small>通學路、夜間、雨天…陸續推出</small><span class="xtag">即將推出</span></div></div>';
+  }
+  /* 頭銜是什麼：直接給看它出現在留言旁的樣子 */
+  function titleDemoHTML(im) {
+    var b = myBadge(im), me = S.me || { user: "行人", color: COLORS[1] };
+    return '<div class="mytitle"><p class="mt-k">你的頭銜</p><p class="mt-n">' + badgeSVG(b, 40) + "<b>" + esc(b.name) + '</b></p><p>頭銜就是你的<b>稱號</b>，會跟在你的留言後面，像這樣：</p>' +
+      '<div class="mt-eg">' + K.avatar(me.user, me.color, 28) + "<div>「早上這裡車開很快。」<br><small>" + esc(me.user) + "</small> " + titleChip(b, 16) + "</div></div>" +
+      '<p class="note">想換的話，在下面的徽章圖鑑按「戴上這個頭銜」。</p></div>';
   }
   function playerCardHTML(im) {
     var TL = window.TaoguoLINE || {}, me = S.me || { user: "行人", color: COLORS[1] }, b = myBadge(im);

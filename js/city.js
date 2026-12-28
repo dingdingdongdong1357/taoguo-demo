@@ -491,13 +491,13 @@
     var people = list.reduce(function (a, p) { return a + p.n; }, 0);
     var demoIn = !C.scope.length || S.locs.some(function (L) { return C.scope.some(function (s) { return s.v < 0 && dName(s.d) === L.district; }); });
     var html = '<p class="eyebrow">DEMO・市民端</p><h1 class="ptitle">' + esc(scopeText()) + '</h1><p class="lede">哪裡有問題、市府修到哪，大家看同一張圖。</p>' + totalHTML(all) +
-      rulesHTML() + '<div class="findbox"><p class="b-label">1. 你想看哪裡？</p>' + scopeHTML() +
+      '<div class="findbox"><p class="b-label">1. 你想看哪裡？</p>' + scopeHTML() +
       '<div class="findrow"><div class="search"><input id="q" type="search" autocomplete="off" placeholder="或搜尋路名、里名" aria-label="搜尋路名或里名"><ul class="qres" id="qres"></ul></div><button type="button" class="btn" id="nearp">📍 我附近</button></div>' +
       '<p class="note">第一次用？按 <button type="button" class="qmark inline" id="helpinline" aria-label="使用說明">?</button> 選一類練習。</p></div>' +
       '<div class="sec" id="c-cats"><div class="sec-h"><h3>2. 你想關心什麼？</h3><span class="badge mock">示意</span></div>' + groupsHTML(function (i) { return fmt(all.filter(function (p) { return sub(p)[0] === i && !(C.open && p.st === 4) && (C.past || !isOld(p)); }).length) + " 處"; }) +
-      (g1 > 0 ? '<div class="chips">' + C.base.subs.map(function (s, i) { return C.groups[s[0]] ? '<button type="button" class="chip" data-sub="' + i + '" aria-pressed="' + (C.sub === i) + '">' + s[1] + "</button>" : ""; }).join("") + "</div>" : "") +
+      (g1 > 0 ? '<div class="chips" id="c-subs">' + C.base.subs.map(function (s, i) { return C.groups[s[0]] ? '<button type="button" class="chip" data-sub="' + i + '" aria-pressed="' + (C.sub === i) + '">' + s[1] + "</button>" : ""; }).join("") + "</div>" : "") +
       '<div class="chips refs"><button type="button" class="chip" data-t="open" aria-pressed="' + C.open + '">只看還沒完成的</button><button type="button" class="chip" data-t="past" aria-pressed="' + C.past + '">過去紀錄</button>' + (g1 === 0 ? '<button type="button" class="chip" data-t="acc" aria-pressed="' + C.acc + '">疊上真實事故</button>' : "") + "</div>" +
-      (g1 === 0 ? '<p class="note">離學校、醫院 ' + C.base.near_m + " 公尺內的路口會附上標籤，市府排順序時往前排。</p>" : "") + "</div>" +
+      (g1 === 0 ? '<p class="note">離學校、醫院 ' + C.base.near_m + " 公尺內的路口會附上標籤，市府排順序時往前排。</p>" : "") + "</div>" + rulesHTML() +
       U.fixedSecHTML() + checkSec(area()) + U.achCardHTML() + missionHTML(g1) +
       '<div class="sec"><div class="sec-h"><h3>處理到哪裡了</h3><span class="badge mock">示意</span></div><p class="big"><b>' + fmt(list.length) + "</b> 處・共 <b>" + fmt(people) + "</b> 人反映</p>" + (list.length ? progressHTML(list) : '<p class="note">這個範圍目前沒有符合的通報。</p>') + "</div>" + perfHTML(area().filter(function (p) { return C.groups[sub(p)[0]] && (C.sub < 0 || C.sub === p.sub); })) + distHTML() +
       topHTML(list) +

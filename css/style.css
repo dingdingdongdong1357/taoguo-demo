@@ -575,6 +575,12 @@ table.rules tr.on td{font-weight:700}
 .bsvg.locked{filter:grayscale(1) brightness(1.15);opacity:.45}
 .tchip{display:inline-flex;align-items:center;gap:3px;padding:1px 7px 1px 2px;border-radius:999px;background:color-mix(in srgb,var(--bc) 30%,var(--surface));border:1px solid var(--bc);color:var(--ink);font-size:12px;font-weight:500;white-space:nowrap;vertical-align:middle}
 .player{display:flex;gap:14px;align-items:center;padding:14px;border:2px solid var(--ink);border-radius:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 10%,var(--surface)),var(--surface))}
+.mytitle{margin:12px 0;padding:12px 14px;border:2px solid var(--ink);border-radius:14px;background:color-mix(in srgb,var(--marking) 22%,var(--surface))}
+.mytitle p{margin:0 0 8px}.mytitle .note{margin:8px 0 0}
+.mt-k{font-size:13px;font-weight:700}
+.mt-n{display:flex;align-items:center;gap:10px}.mt-n b{font-size:22px;line-height:1.2}
+.mt-eg{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:var(--surface)}
+.ach-k{font-size:12.5px;color:var(--muted)}.achcard .ach-tx b{font-size:17px}
 .pl-av{position:relative;flex:none}
 .pl-b{position:absolute;right:-10px;bottom:-8px}
 .pl-tx{flex:1;display:flex;flex-direction:column;gap:5px;align-items:flex-start;min-width:0}
