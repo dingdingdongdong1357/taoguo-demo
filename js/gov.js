@@ -270,7 +270,7 @@
     if (!c) body = "<p><b>先問一件事：放著不管，多久會有人受傷？</b></p><p>路口的危險多半要改標線、號誌或路型，牽涉好幾個單位，所以每月挑選、排會勘：</p><ul class=\"plain\"><li><b>每區前 " + S.meta.district_quota + " 名</b>：每區名額一樣，人少的區也輪得到。</li><li><b>急件</b>：人數還少，但最近 " + S.meta.rising.window + " 個月突然變多，每區每月最多 1 件；有人擦撞並附照片的，不限件數。</li><li><b>先後順序</b>：近三年有死亡事故的先，再來是急件，接著是學校、醫院附近，最後看事故和回報的排名。</li></ul><p class=\"note\">號誌不亮、路面破洞這種馬上有危險的，直接走 1999，不用等每月名單。</p>";
     else body = "<p><b>先問一件事：放著不管，多久會有人受傷？</b></p><ul class=\"plain\"><li><b>急的，馬上處理</b>：今天就可能有人受傷" + ["", "，例如坑洞比機車輪子大、人孔蓋不見、路樹快倒了", "，這一類很少見"][c] + "。</li><li><b>收到就派</b>：不會馬上受傷，照時限處理。</li><li><b>每月挑選</b>：只有交通安全，要會勘才能改。</li></ul>" +
       '<table class="lvt"><tr><th>項目</th><th>第一步</th><th>最後回覆</th></tr>' + B.subs.map(function (x, i) { var k = window.Kinds.list[i]; return x[0] !== c ? "" : "<tr><td>" + x[1] + "</td>" + (k.h ? "<td>" + k.t1 + "</td><td>" + (k.t2 || "同一天") + "</td>" : '<td colspan="2">臺北的表沒有這一項，依一般陳情處理</td>') + "</tr>"; }).join("") + "</table>" +
-      '<p class="note">時限參考<a href="' + TPE + '" target="_blank" rel="noopener">臺北市 1999 派工項目及處理時限表</a>（113/8/30）。桃園的時限還沒查到公開版本，正式上線要由市府確認。</p>';
+      '<p class="note">時限參考<a href="' + TPE + '" target="_blank" rel="noopener">臺北市 1999 派工項目及處理時限表</a>（113/8/30）。' + (c === 1 ? '桃園的坑洞，114 年有 95.2% 在 4 小時內修好（<a href="https://lifenews.com.tw/633329" target="_blank" rel="noopener">民生電子報</a>）；其他項目' : "桃園") + '的時限還沒查到公開版本，正式上線要由市府確認。</p>';
     return '<details class="deep" id="levels"' + (lvOpen ? " open" : "") + "><summary>怎麼分急不急？</summary>" + body + "</details>";
   }
   /* 市府說修好了，但比較多人說還有問題 */
