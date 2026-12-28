@@ -69,7 +69,8 @@
     return out;
   }
   function hasUpdate(L) { return L.timeline.some(function (t) { return t.type === "update"; }); }  // a major fix: opens a new stage
-  function canPraise(L) { return hasUpdate(L) || (L.repairs || []).length > 0; }  // any logged repair opens "這裡變好了"
+  function wasFixed(L) { return hasUpdate(L) || (L.repairs || []).length > 0; }
+  function canPraise(L) { return wasFixed(L) && L.stage !== "已排程" && L.stage !== "改善中"; }  // 正要施工的路口，完工後才開放投票
   /* What the city has done with a case, for citizens: the monthly quota only sends it; every later step is the city's. */
   function progressLabel(L) {
     if (L.improved || L.stage === "已改善" || L.stage === "評估後不改善") return L.improved ? "已改善" : L.stage;
@@ -1134,7 +1135,7 @@
         "<p>" + n + " 人回報要注意" + (pr ? "、" + pr + " 人說變好了" : "") + "，每月約 " + perMonth(n, t.months) + " 人</p>" +
         '<p class="tl-sum' + (cur ? " summary" : "") + '"><b>AI 摘要：</b>' + esc(cur ? summaryOf(L) : t.summary) + "</p></div></li>";
     }).join("") + "</ol>";
-    if (!canPraise(L)) out += '<p class="note">市府還沒有在這個路口登錄完工。</p>';
+    if (!wasFixed(L)) out += '<p class="note">市府還沒有在這個路口登錄完工。</p>';
     return out;
   }
 
