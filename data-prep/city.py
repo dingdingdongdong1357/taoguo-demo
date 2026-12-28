@@ -4,12 +4,9 @@
 示意資料：points.json 的每一筆通報（位置落在真實道路或公園上，但內容、人數、進度都是用固定亂數種子產生的）。
 原始檔放在 data-prep/raw/（不進 git）：osm_admin.json、osm_places.json；道路用 ../分析/資料_osm/osm_taoyuan_roads.json。
 
-市府開放資料（2026-12-28 下載自 opendata.tycg.gov.tw）：raw/tycg_pipe/pipe.zip（雨水下水道管線）、raw/tycg_misc/sensor.xml（路面淹水感測器）。
-
 用法：python data-prep/city.py
 """
-import csv, json, math, random, re, struct, sys, zipfile
-import xml.etree.ElementTree as ET
+import csv, json, math, random, re, sys
 from collections import Counter, defaultdict
 from pathlib import Path
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, mapping
@@ -192,16 +189,15 @@ for d in range(13):
     dump(f"minor-{d}.geojson", {"type": "FeatureCollection", "features": minor[d]})
 
 # ---------- 通報（示意） ----------
-# 四大類照桃園市政信箱的分組；r＝幾公尺內的同一種問題算同一處
+# 三類看「出了什麼事」，不看地點（公園是地點，不是問題）；r＝幾公尺內的同一種問題算同一處
 GROUPS = [
-    {"name": "交通安全", "icon": "⚠️", "color": "#C2410C", "unit": "交通局、警察局"},
-    {"name": "道路水溝", "icon": "🕳️", "color": "#1D5C8A", "unit": "養護工程處、區公所、水務局"},
-    {"name": "路燈公園", "icon": "💡", "color": "#8A6A00", "unit": "養護工程處、區公所"},
-    {"name": "環境髒亂噪音", "icon": "🗑️", "color": "#7B4E9E", "unit": "環境保護局、警察局"},
+    {"name": "交通安全", "icon": "⚠️", "color": "#C2410C", "hint": "沒東西壞，但很危險"},
+    {"name": "道路與設施", "icon": "🛠️", "color": "#1D5C8A", "hint": "有東西壞了"},
+    {"name": "環境", "icon": "🗑️", "color": "#7B4E9E", "hint": "髒亂、噪音、占用"},
 ]
 SUBS = [[0, "差點出事", 35, 0], [1, "路面坑洞", 30, 5], [1, "水溝不通", 30, 4], [1, "積水淹水", 50, 2], [1, "人孔蓋不平", 20, 2],
-        [2, "路燈不亮", 15, 6], [2, "公園太暗或設施壞掉", 100, 0], [2, "路樹擋住或傾倒", 20, 2],
-        [3, "髒亂垃圾", 50, 4], [3, "噪音", 100, 3], [3, "廢棄車輛", 30, 2], [3, "占用騎樓人行道", 30, 3]]
+        [1, "路燈不亮", 15, 6], [1, "公共設施壞掉", 30, 0], [1, "路樹擋住或傾倒", 20, 2],
+        [2, "髒亂垃圾", 50, 4], [2, "噪音", 100, 3], [2, "廢棄車輛", 30, 2], [2, "占用騎樓人行道", 30, 3]]
 STATUS = ["收集中", "已收到", "處理中", "已排程", "已完成"]
 pts, grid = [], defaultdict(list)
 
@@ -240,44 +236,16 @@ for name, g in parks:
     p = g.representative_point()
     if rnd.random() < 0.3:
         add(6, p, village_at(p), name, crowd())
+# 一部分完工案件往前推到去年，並放幾個「修好又壞」的地方（示意）。用另一組亂數，前面的點不會變
+r2 = random.Random(20261229)
+for p in pts:
+    if p[7] == 4 and not p[11] and r2.random() < 0.3:
+        p[6] += r2.randint(60, 330)
+fixed = [p for p in pts if p[7] == 4 and p[0] and not p[11] and 45 < p[6] - p[8] < 400]
+for p in r2.sample(fixed, 45):
+    pts.append([p[0], round(p[1] + 0.00003, 5), p[2], p[3], p[4], r2.randint(1, 9), r2.randint(3, min(p[6] - p[8] - 10, 60)), 1, 0, p[9], p[10], ""])
 dump("points.json", pts)
 print("通報", len(pts), Counter(GROUPS[SUBS[p[0]][0]]["name"] for p in pts), Counter(STATUS[p[7]] for p in pts))
-
-# ---------- 參考底圖（真實資料，打開才下載） ----------
-from pyproj import Transformer
-to_ll = Transformer.from_crs("EPSG:3826", "EPSG:4326", always_xy=True)
-zf = zipfile.ZipFile(RAW / "tycg_pipe" / "pipe.zip")   # 水務局「桃園市全區雨水下水道管線分布圖」
-shp = zf.read(next(n for n in zf.namelist() if n.endswith(".shp")))
-pipes, pos = [], 100
-while pos < len(shp):
-    size = struct.unpack(">i", shp[pos + 4:pos + 8])[0] * 2
-    rec = shp[pos + 8:pos + 8 + size]; pos += 8 + size
-    t = struct.unpack("<i", rec[:4])[0]
-    if t not in (3, 13, 23):
-        continue
-    np_, nt = struct.unpack("<2i", rec[36:44])
-    idx = [*struct.unpack(f"<{np_}i", rec[44:44 + 4 * np_]), nt]
-    xs = struct.unpack(f"<{2 * nt}d", rec[44 + 4 * np_:44 + 4 * np_ + 16 * nt])
-    for a, b in zip(idx, idx[1:]):
-        c = [xy(*to_ll.transform(xs[2 * k], xs[2 * k + 1])) for k in range(a, b)]
-        if len(c) > 1:
-            pipes.append(LineString(c).simplify(3))
-inside = dtree.geometries[0].union(unary_union(list(dtree.geometries))).buffer(200)
-pipes = [q for q in pipes if inside.intersects(q)]
-sensors = []
-for r in ET.fromstring((RAW / "tycg_misc" / "sensor.xml").read_bytes()):
-    g = {c.tag: c.text for c in r}
-    p = Point(xy(float(g["LON"]), float(g["LAT"])))
-    if inside.contains(p):
-        sensors.append([g["NAME"], *ll(p.x, p.y)])
-lamps = [ll(*xy(e["lon"], e["lat"])) for e in load(RAW / "osm_admin.json") if e["type"] == "node"]
-F = lambda k, g, **p: {"type": "Feature", "properties": {"k": k, **p}, "geometry": g}
-dump("refs.geojson", {"type": "FeatureCollection", "features":
-    [F("pipe", {"type": "MultiLineString", "coordinates": [[ll(*c) for c in q.coords] for q in pipes]})] +
-    [F("sensor", {"type": "Point", "coordinates": s[1:]}, name=s[0]) for s in sensors] +
-    [F("lamp", {"type": "MultiPoint", "coordinates": lamps})] +
-    [F("park", geo(g, 4), name=n) for n, g in parks if g.geom_type.endswith("Polygon")]})
-print("雨水下水道", len(pipes), "段", round(sum(q.length for q in pipes) / 1000), "公里；淹水感測器", len(sensors), "；路燈（OSM）", len(lamps))
 
 dump("base.json", {
     "districts": [{"name": n, "bbox": box(g), "c": ll(*g.representative_point().coords[0])} for n, g in dist],

@@ -189,7 +189,7 @@
     $("zin").addEventListener("click", function () { map.zoomIn(); });
     $("zout").addEventListener("click", function () { map.zoomOut(); });
   }
-  /* 學校、醫院附近：只是參考，不影響排名 */
+  /* 學校、醫院附近：不影響名額，市府排先後時往前 */
   function placeTags(L) {
     if (L.pt) { var p = window.CityView.byPid(L.id); return p ? window.CityView.tagsHTML(p) : ""; }
     var t = S.tags && S.tags[L.id]; if (!t) return "";
@@ -302,7 +302,7 @@
     } else {
       var sw = function (c, t, txt) { return '<span class="li"><span class="cb care-' + c + '" style="width:18px;height:18px;font-size:10px">' + t + "</span>" + txt + "</span>"; };
       h = '<div class="row">' + sw("many", "", "很多人關心") + sw("some", "", "有人關心") + sw("few", "", "回報還少") + sw("few improved", "✓", "變好了") + "</div>" +
-        '<div class="row"><span class="li"><i class="rtb static">急</i>急件</span><span class="li"><i class="rsb static">↑</i>最近變多</span><span class="li"><i class="mineb static">我</i>我回報過</span><span class="li">🔍 現勘中</span><span class="li">🚧 施工中</span><span class="li">🏫🏥 學校、醫院</span><span class="li"><i class="a1b static">亡 1</i>死亡事故（真實）</span><span class="li"><span class="badge mock">示意資料</span></span>數字＝回報人數</div>';
+        '<div class="row"><span class="li"><i class="rtb static">急</i>急件</span><span class="li"><i class="rsb static">↑</i>最近變多</span><span class="li"><i class="mineb static">我</i>我回報過</span><span class="li">🔍 現勘中</span><span class="li">🚧 施工中</span><span class="li"><i class="a1b static">亡 1</i>死亡事故（真實）</span><span class="li"><span class="badge mock">示意資料</span></span>數字＝回報人數</div>';
     }
     $("legend").innerHTML = h;
   }
@@ -608,7 +608,7 @@
     ["checked", 1, "修好後回來檢查"]
   ];
   /* 頭銜＝地方＋專長：點數集中在哪一區（或哪一里）、哪一類，就叫什麼。不寫死，自己長出來。 */
-  var SPEC = ["路口守望員", "鋪路師傅", "點燈人", "街道管家"], LV = [3, 8];
+  var SPEC = ["路口守望員", "巡路員", "街道管家"], LV = [3, 8];
   function placeOf(L) { return window.CityView.whereOf(L.id) || { d: L.district, v: "", cat: 0 }; }
   function isFixed(L) { return L.improved || L.stage === "已改善" || hasUpdate(L); }
   function impactOf() {
@@ -812,7 +812,7 @@
         act: function () { var L = quietSample(); S.map.easeTo({ center: [L.lon, L.lat], zoom: 15.6, duration: 600, offset: window.CityView.lift() }); }, wait: 750 },
       { t: "路口摘要", b: "回報、事故、AI 摘要都在這裡。覺得要處理，就按「主動列入本月案件」。", act: needQuick, el: q("#quick") },
       { t: "1. 先看全貌：散布圖", b: "一個點就是一個路口。<b>左上</b>＝很多人說危險、事故還少；<b>右下</b>＝常出事、卻少人回報。", act: function () { var k = $("quick"); if (k) k.remove(); fitAll(true); setScat(true); }, el: q("#scatcard") },
-      { t: "2. 本月處理順序", b: "① 近三年有死亡事故 ② 急件 ③ 事故和回報排名的平均。只決定先後，不改變哪些案件進來。", el: q(".prio") },
+      { t: "2. 本月處理順序", b: "① 近三年有死亡事故 ② 急件 ③ 學校、醫院附近 ④ 事故和回報排名的平均。只決定先後，不改變哪些案件進來。", el: q(".prio") },
       { t: "3. 讀案件卡", b: "AI 把幾十筆回報濃縮成摘要，列出原因和人數。", el: inCase(".case-ai") },
       { t: "4. 確認權責單位", b: "AI 依對照表建議主責和協辦，可以換主責、加減單位。這次照 AI 建議就好。", el: inCase(".case-owners") },
       { t: "5. 確認派案", b: "<b>點「確認派案」</b>，系統會在 1999 開一張案件。", do: true, el: inCase('[data-act="dispatch"]') },
@@ -828,7 +828,7 @@
       { t: "9. 登錄完工", b: "工程做完了，<b>點「登錄完工」</b>。", do: true, el: inCase('[data-act="done"]') },
       { t: "寫修了什麼", b: "點一個建議，或自己寫一句（例如「更換燈具」），再按<b>最下面的「登錄完工」</b>。市民會看到這段文字。",
         act: needDoneForm, until: function () { return !!practiceCase().doneMonth; }, el: inCase(".case-area") },
-      { t: "10. 案件去哪了？", b: "剛剛這件跑到<b>「已完工」</b>。點格子就能看每件案件。", act: function () { needDone(); if (window.GovView) window.GovView.showTrack("done"); }, el: q("#track") },
+      { t: "10. 案件去哪了？", b: "剛剛這件跑到<b>「已完工」</b>。這一格平常只算今年的，還沒完成的會一直留著。", act: function () { needDone(); if (window.GovView) window.GovView.showTrack("done"); }, el: q("#track") },
       { t: "11. 再換到市民端", b: "修好了，換市民檢查。<b>點「市民端」</b>。", do: true, act: needDone, el: q('#viewseg [data-view="citizen"]') },
       { c: 1, t: "市民看到「已改善」", b: "同一個地方，從「已排程」變成「已改善」，現在可以投票了。", act: needCaseProfile, wait: 700, el: q(".sumcard") },
       { c: 1, t: "12. 重新投票", b: "正式版會用 LINE 通知回報過的人回來檢查。<b>點「這裡變好了」</b>。", do: true, act: needCaseProfile, el: q("#better") },
@@ -836,13 +836,13 @@
       { c: 1, t: "練習完成！", b: "你已經走完一輪：派案 → 退回改派 → 排程 → 完工 → 市民檢查。隨時按 ? 再練一次。" }
     ]
   };
-  /* 道路水溝、路燈公園、環境：同一套步驟，換成各自的問題和圖 */
-  var EX = [null, { sub: 1, place: [121.2215, 24.9665] }, { sub: 5, place: [121.2215, 24.9665] }, { sub: 8, place: [121.2215, 24.9665] }];
+  /* 道路與設施、環境：同一套步驟，換成各自的問題和圖 */
+  var EX = [null, { sub: 1, place: [121.2215, 24.9665] }, { sub: 8, place: [121.2215, 24.9665] }];
   function catName() { return window.CityView.state.base.groups[G.cat].name; }
   function subName() { return window.CityView.state.base.subs[EX[G.cat].sub][1]; }
   function homeCat() {
     var CV = window.CityView, C = CV.state; CV.endReport();
-    CV.pickGroup(G.cat); C.open = false; C.adding = false;
+    CV.pickGroup(G.cat); C.open = C.past = false; C.adding = false;
     C.scope = [{ d: C.base.districts.map(function (d) { return d.name; }).indexOf("中壢區"), v: -1 }];
   }
   function gRow() { return document.querySelector("#c-top [data-pid]"); }
@@ -863,7 +863,7 @@
       { t: "點「我也遇到」", b: "人數會加在同一個地方，不會變成好幾張單。", do: true, act: needPoint, el: q("#c-me") },
       { t: "回答兩題", b: "<b>各選一個，再按「送出」</b>。不用打字，也不會問你是誰。", act: function () { if (!joined() && !$("c-ask")) { needPoint(); if ($("c-me")) $("c-me").click(); } }, until: joined, el: q("#c-ask") },
       { t: "處理到哪裡了", b: "已收到、處理中、已排程、已完成，大家看到的都一樣。", el: q(".psteps") },
-      { t: "怎麼認出它", b: "在哪個位置、多大、長什麼樣子。沒有照片的話，你可以幫忙補一張。", el: q("#c-look-sec") },
+      { t: "怎麼認出它", b: "是哪一種、在哪個位置、多大、長什麼樣子。沒有照片的話，你可以幫忙補一張。", el: q("#c-look-sec") },
       { t: "自己放一個點", b: "地圖上沒有的問題，自己放。<b>點「回報」</b>。", do: true, el: q("#report") },
       { t: "選問題", b: function () { return "<b>點「" + subName() + "」</b>。"; }, do: true, act: picks, el: function () { return document.querySelector('[data-s="' + EX[G.cat].sub + '"]'); } },
       { t: "在地圖上點位置", b: "<b>點地圖任何一個地方</b>，會放下大頭針。不用剛好在路口。", wait: 700,
@@ -977,7 +977,7 @@
       if (t && t.scrollIntoView) {
         var inP = $("panel").contains(t);
         $("panel").classList.toggle("expanded", inP);  // 手機：目標在地圖上就把資訊欄收起來，不要蓋住
-        if (inP) t.scrollIntoView({ block: "center", behavior: window.innerWidth <= 820 || Math.abs(t.getBoundingClientRect().top) > 1500 ? "auto" : "smooth" });
+        if (inP) t.scrollIntoView({ block: "center", behavior: "auto" });
       }
       setTimeout(function () { if (!same()) return; drawTip(); place(); $("t-tip").classList.remove("moving"); }, 380);
     }, st.wait || 260);
@@ -1033,11 +1033,11 @@
     return [
       { id: "walker", name: "路過的人", need: "一開始就有", ok: true, color: "#9FC3D9", art: "foot", star: 1 },
       { id: "seek1", name: "尋寶新手", need: "探索 1 個待探索路口", ok: im.got.explore >= 1, color: "#F6C85F", art: "map", star: 1 },
-      { id: "place", name: im.pts >= LV[0] ? im.dist : "地方頭銜", need: "累積 " + LV[0] + " 點。例：平鎮路口守望員、中壢點燈人", ok: im.pts >= LV[0], color: "#86C5A9", art: "binoc", star: 2 },
+      { id: "place", name: im.pts >= LV[0] ? im.dist : "地方頭銜", need: "累積 " + LV[0] + " 點。例：平鎮路口守望員、中壢巡路員", ok: im.pts >= LV[0], color: "#86C5A9", art: "binoc", star: 2 },
       { id: "seek3", name: "探險家", need: "探索 3 個待探索路口", ok: im.got.explore >= 3, color: "#F29A7E", art: "compass", star: 2 },
       { id: "check", name: "驗收員", need: "修好後回來檢查 3 次", ok: im.got.checked >= 3, color: "#7FA7E3", art: "shield", star: 3 },
       { id: "fixer", name: "改善推手", need: "你回報的地方改善 1 次", ok: im.got.fixed >= 1, color: "#B59BE0", art: "tool", star: 3 },
-      { id: "vill", name: im.pts >= LV[1] && im.vill ? im.vill : "里的頭銜", need: "累積 " + LV[1] + " 點，多半在同一個里。例：普仁里點燈人", ok: im.pts >= LV[1] && !!im.vill, color: "#F5A3B5", art: "peach", star: 4 }
+      { id: "vill", name: im.pts >= LV[1] && im.vill ? im.vill : "里的頭銜", need: "累積 " + LV[1] + " 點，多半在同一個里。例：普仁里巡路員", ok: im.pts >= LV[1] && !!im.vill, color: "#F5A3B5", art: "peach", star: 4 }
     ];
   }
   var FACE = '<circle cx="42" cy="56" r="3" fill="#2D3446"/><circle cx="58" cy="56" r="3" fill="#2D3446"/><path d="M45 63 Q50 67 55 63" stroke="#2D3446" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="36" cy="62" r="3.2" fill="#F59AA8" opacity=".7"/><circle cx="64" cy="62" r="3.2" fill="#F59AA8" opacity=".7"/>';
@@ -1071,7 +1071,7 @@
     return '<span class="tchip" style="--bc:' + b.color + '">' + badgeSVG(b, size || 16) + esc(b.name) + "</span>";
   }
   /* 示意留言：有些市民選擇公開頭銜，有些沒有（依留言內容固定挑） */
-  var DEMO_T = [["中壢路口守望員", "binoc", "#86C5A9"], ["改善推手", "tool", "#B59BE0"], ["普仁里點燈人", "peach", "#F5A3B5"], ["平鎮鋪路師傅", "binoc", "#86C5A9"]];
+  var DEMO_T = [["中壢路口守望員", "binoc", "#86C5A9"], ["改善推手", "tool", "#B59BE0"], ["普仁里巡路員", "peach", "#F5A3B5"], ["平鎮街道管家", "binoc", "#86C5A9"]];
   function demoChip(text, size) {
     var h = 0; String(text).split("").forEach(function (ch) { h = (h * 31 + ch.charCodeAt(0)) % 997; });
     var t = DEMO_T[h % 9]; return t ? titleChip({ name: t[0], art: t[1], color: t[2] }, size) : "";

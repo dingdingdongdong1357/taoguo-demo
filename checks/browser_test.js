@@ -16,13 +16,22 @@
   var A = window.DemoApp, S = A.state, m = S.map;
   var CV = window.CityView;
   check(document.querySelectorAll("#viewseg button").length === 2, "只分市民端、市府端");
-  check(CV.scopeText() === "全桃園" && document.querySelectorAll(".gbtn").length === 4, "打開就是全桃園，有四類可以選");
+  check(CV.scopeText() === "全桃園" && document.querySelectorAll(".gbtn").length === 3, "打開就是全桃園，有三類可以選");
   check(CV.single() === 0 && document.querySelectorAll('.gbtn[aria-pressed="true"]').length === 1, "一次只看一類，預設交通安全");
   document.querySelector('[data-g="2"]').click();
-  check(CV.single() === 2 && !document.querySelector("#pin .ptag"), "換成路燈公園：只看這一類，不標學校醫院");
+  check(CV.single() === 2 && !document.querySelector("#pin .ptag"), "換成環境：只看這一類，不標學校醫院");
   document.querySelector('[data-g="0"]').click();
   check(document.querySelector("#rules") && document.querySelector("#rules").textContent.indexOf("按回報不給點") >= 0, "市民端一開始就說明點數和避免亂報的規則");
   check(!document.querySelector("[data-heat],[data-ref]"), "沒有熱點圖和設施疊圖");
+  // 完工 3 個月後收起來；修過又壞要註明；期間可以切換
+  var olds = CV.state.pts.filter(CV.isOld), re = CV.state.pts.filter(function (x) { return x.sub && x.st === 1 && !x.maybe && CV.prevFix(x).length; })[0];
+  check(olds.length > 100 && olds.every(function (x) { return x.st === 4; }), "完工超過 3 個月的收進過去紀錄，還沒完成的不會收");
+  CV.open(re.id, false); check(document.querySelector("#c-again"), "修過又壞的地方會註明");
+  CV.pickGroup(1); A.util.renderOverview();
+  var yr = document.querySelector("#perf .stat b").textContent; document.querySelector('[data-per="all"]').click();
+  check(document.querySelector("#perf .stat b").textContent !== yr && !document.querySelector(".mchart"), "可以切換今年和全部");
+  document.querySelector('[data-per="year"]').click();
+  check(document.querySelectorAll(".mchart button").length === 9, "今年的每月圖");
   // 可能是同一個：沒確認前不能結案，合併後人數相加
   var pm = CV.state.pts.filter(function (x) { return x.maybe && x.st < 4; })[0], base = CV.state.pts.filter(function (x) { return x.id === pm.maybe; })[0], nn = base.n + pm.n;
   CV.open(pm.id, false);
